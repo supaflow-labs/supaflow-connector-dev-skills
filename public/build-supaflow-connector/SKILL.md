@@ -1,0 +1,31 @@
+---
+name: build-supaflow-connector
+description: Build and test standalone Python source connectors with the Supaflow CLI. Use for scaffolding an API, SQL, or custom source, implementing its schema and read methods, and building a wheel.
+---
+
+# Build a Python source connector
+
+Before creating files for standalone authoring, confirm the session can run commands on the intended machine and run `supaflow connectors --help`. If the CLI or authoring commands are unavailable, report the missing capability and stop the build. Continue any independently requested hosted Supaflow operations using the connected app.
+
+Use the installed CLI's help to confirm `init`, `check`, `test`, `lock`, and `build`. Check for `uv` and a compatible Python interpreter. Local development uses a writable project directory and requires no Supaflow login.
+
+## Scaffold the source
+
+Inspect an existing project's `pyproject.toml` and preserve its template. For a new project, choose `custom-source` for a minimal SDK source, `api-source` for an API adapter, or `sql-source` for a SQL adapter. Use the user's group and source name. For example:
+
+```bash
+supaflow connectors init ./orders --template custom-source --name ORDERS --group com.example --display-name "Orders" --connector-version 0.1.0.dev1
+supaflow connectors check --project ./orders
+supaflow connectors test --project ./orders
+```
+
+For an offline build, add `--offline` to init, check, test and build. Use existing cached dependencies. If init reports `LOCK_FAILED`, inspect the error, writable project and temporary directories, and active cache (`uv cache dir`). An empty `UV_CACHE_DIR` hides cached packages. If the cache must be inside scratch, use a writable copy of the relevant populated cache. Retry in a fresh target after correcting the cause. If a required dependency is missing, identify it where possible and ask before downloading on an offline run. Let the CLI generate project locks.
+
+## Implement and verify
+
+1. Run the generated fixture tests before editing. Implement configuration, schema discovery, and reads in the generated Python source and adapter methods. Keep credentials out of fixtures and logs.
+2. Use the generated test harness to check invalid configuration, repeat schema discovery, and verify object names, fields, types, and primary keys. Test field selection, pagination, and incremental state where the source supports them. Compare records against the expected values and counts.
+3. After definition changes run `supaflow connectors manifest generate --project ./orders`. After intentional dependency changes run `supaflow connectors lock --project ./orders`. Run check and test again, then `supaflow connectors build --project ./orders --json`.
+4. Use the returned `artifactDir` and its `connector.lock` to locate and verify the wheel. For an end-to-end local check, load the built wheel in a separate environment outside the source tree, run discovery and read, and compare the actual rows to the fixture. Report the CLI version, tests run, artifact path, and observed results.
+
+This workflow ends at the local artifact. Registration, deployment, and live account operations require a separate request.

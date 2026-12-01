@@ -58,6 +58,11 @@ Docker deployment also needs no CLI login or registration.
 
 ## Scaffold and Prove the MVP
 
+Use ordinary dependency resolution when downloads are allowed. For a local-only
+dependency run, use `--offline` on init, check, test and build. This requires
+the selected toolchain and dependencies to be available locally. A working
+`uv --version` alone does not establish that the required packages are present.
+
 For a new project, use the CLI rather than hand-writing packaging or locks:
 
 ```bash
@@ -69,6 +74,18 @@ supaflow connectors test --project ./mvp-records
 ```
 
 Substitute the actual inputs. Do not run `init` over an existing project.
+If init reports `LOCK_FAILED`, capture the exact error and check whether the
+session can use its dependency cache and write its project and temporary
+files. For an offline run, use `uv cache dir` in the same environment to
+locate the active cache. Pointing `UV_CACHE_DIR` at an empty scratch directory
+hides previously cached packages. If the cache must stay in scratch, use a
+writable copy of the relevant existing cache. The error alone does not
+identify the cause. Retry only after correcting
+a prerequisite, using an unused target if the first attempt left files behind.
+If offline resolution lacks a required package, report the missing dependency
+when known. Obtain approval before switching to downloads on a restricted run.
+Let the CLI generate the new project's locks.
+
 The SDK-only starter declares a required `recordPrefix` property, discovers
 `records` with an `id` primary key, and emits `example-1` and `example-2` when
 configured with `example`. Run its generated tests before extending it.

@@ -1,5 +1,7 @@
 ## Table of Contents
 
+When changing standalone CLI behavior, update both the [standalone guide](skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md) and its [hand-condensed public skill](public/build-supaflow-connector/SKILL.md), including CLI prerequisites and offline lock recovery.
+
 - [What this does](#what-this-does)
 - [Quick Start (Claude Code)](#quick-start-claude-code)
 - [Other Agents](#other-agents)
