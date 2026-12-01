@@ -7,6 +7,8 @@ description: Build, review, or debug standalone Python source connectors with th
 
 Choose the workflow from the user's request and project before collecting inputs.
 
+Before creating files for standalone authoring, confirm the session can run commands on the intended machine and run `supaflow connectors --help`. If the CLI or authoring commands are unavailable, report the missing capability and stop the build.
+
 ## Choose the Workflow First
 
 `workflow` is an optional input: `standalone-cli` or `platform-repository`.
