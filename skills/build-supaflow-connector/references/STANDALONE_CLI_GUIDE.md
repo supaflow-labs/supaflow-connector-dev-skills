@@ -8,6 +8,8 @@ or `verify_connector.sh` to a standalone project.
 
 ## Establish Inputs and Scope
 
+Before inspecting files or scaffolding, establish the machine identity in the target shell and run `supaflow connectors --help` there. If that shell is unavailable, stop the local workflow. A linked device, mounted folder, or separate MCP integration cannot establish host-shell access.
+
 Use supplied values and inspect an existing project's `pyproject.toml` before
 asking for missing information:
 
@@ -105,7 +107,7 @@ rather than generated artifact files. Use the generated `ConnectorHarness`
 pattern and installed SDK interfaces; do not introduce another test framework,
 custom loader, cache, scheduler or database admission checks.
 
-After definition changes, generate the manifest and check again:
+Set any requested minimum agent version on the Python definition using `min_platform_version`. After definition changes, generate the manifest and check again:
 
 ```bash
 supaflow connectors manifest generate --project ./mvp-records
@@ -122,6 +124,8 @@ are opt-in with `test --live`; keep fixture tests independent of real secrets.
 ```bash
 supaflow connectors build --project ./mvp-records --json
 ```
+
+Compare `connector.min_platform_version` in the generated and packaged `connector.yaml` against the requested value. Correct a mismatch in the Python definition, regenerate, and rebuild before deployment.
 
 Use the returned `artifactDir`, not a guessed filename. Deploy the whole artifact
 directory. Never lower compatibility requirements just to make an older agent

@@ -5,7 +5,7 @@ description: Build and test standalone Python source connectors with the Supaflo
 
 # Build a Python source connector
 
-Before creating files for standalone authoring, confirm the session can run commands on the intended machine and run `supaflow connectors --help`. If the CLI or authoring commands are unavailable, report the missing capability and stop the build. Continue any independently requested hosted Supaflow operations using the connected app.
+Before any filesystem, scaffold, or account action, confirm the session can run commands on the intended machine and run `supaflow connectors --help`. Use the shell itself to establish the machine identity and execute the probe. A device link, shared folder, filesystem extension or similarly named MCP tool does not satisfy this check. If the host shell or probe is unavailable, do not try a scaffold or any fallback through those tools. If the CLI or authoring commands are unavailable, report the missing capability and stop the build. Continue any independently requested hosted Supaflow operations using the connected app.
 
 Use the installed CLI's help to confirm `init`, `check`, `test`, `lock`, and `build`. Check for `uv` and a compatible Python interpreter. Local development uses a writable project directory and requires no Supaflow login.
 
@@ -25,7 +25,8 @@ For an offline build, add `--offline` to init, check, test and build. Use existi
 
 1. Run the generated fixture tests before editing. Implement configuration, schema discovery, and reads in the generated Python source and adapter methods. Keep credentials out of fixtures and logs.
 2. Use the generated test harness to check invalid configuration, repeat schema discovery, and verify object names, fields, types, and primary keys. Test field selection, pagination, and incremental state where the source supports them. Compare records against the expected values and counts.
-3. After definition changes run `supaflow connectors manifest generate --project ./orders`. After intentional dependency changes run `supaflow connectors lock --project ./orders`. Run check and test again, then `supaflow connectors build --project ./orders --json`.
-4. Use the returned `artifactDir` and its `connector.lock` to locate and verify the wheel. For an end-to-end local check, load the built wheel in a separate environment outside the source tree, run discovery and read, and compare the actual rows to the fixture. Report the CLI version, tests run, artifact path, and observed results.
+3. When the user specifies a minimum agent version, set `min_platform_version` on the generated Python connector definition (for example, `min_platform_version="1.0.73"`). Edit the definition that generates the manifest, never the generated YAML. After definition changes run `supaflow connectors manifest generate --project ./orders`. After intentional dependency changes run `supaflow connectors lock --project ./orders`. Run check and test again, then `supaflow connectors build --project ./orders --json`.
+4. Compare `connector.min_platform_version` in both the generated manifest and the built artifact’s `connector.yaml` with the requested minimum. Stop on any mismatch and correct the Python definition before accepting or deploying the artifact.
+5. Use the returned `artifactDir` and its `connector.lock` to locate and verify the wheel. For an end-to-end local check, load the built wheel in a separate environment outside the source tree, run discovery and read, and compare the actual rows to the fixture. Report the CLI version, tests run, artifact path, and observed results.
 
 This workflow ends at the local artifact. Registration, deployment, and live account operations require a separate request.
