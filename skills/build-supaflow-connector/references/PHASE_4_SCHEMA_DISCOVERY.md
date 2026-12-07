@@ -150,8 +150,11 @@ object.setDescription("Marketing journeys");  // Help text
 object.setCursorFieldLocked(true);            // Cursor field identification has been completed
 
 // Custom attributes (for storing metadata needed during read)
-object.putCustomAttribute("api_endpoint", "/interaction/v1/interactions");
-object.putCustomAttribute("api_type", "REST");  // or "SOAP"
+if (object.getCustomAttributes() == null) {
+    object.setCustomAttributes(new java.util.HashMap<>());
+}
+object.getCustomAttributes().put("api_endpoint", "/interaction/v1/interactions");
+object.getCustomAttributes().put("api_type", "REST");  // or "SOAP"
 ```
 
 ---
@@ -583,8 +586,11 @@ private ObjectMetadata createJourneySchema() {
     object.setDescription("Marketing journeys");
 
     // Store endpoint for read() phase
-    object.putCustomAttribute("api_endpoint", "/interaction/v1/interactions");
-    object.putCustomAttribute("api_type", "REST");
+    if (object.getCustomAttributes() == null) {
+        object.setCustomAttributes(new java.util.HashMap<>());
+    }
+    object.getCustomAttributes().put("api_endpoint", "/interaction/v1/interactions");
+    object.getCustomAttributes().put("api_type", "REST");
 
     List<FieldMetadata> fields = new ArrayList<>();
 
@@ -671,8 +677,11 @@ private List<ObjectMetadata> discoverDataExtensions(String token) throws IOExcep
         object.setDescription(de.getDescription());
 
         // Store DE key for read() phase
-        object.putCustomAttribute("de_customer_key", de.getCustomerKey());
-        object.putCustomAttribute("api_type", "DE_REST");
+        if (object.getCustomAttributes() == null) {
+            object.setCustomAttributes(new java.util.HashMap<>());
+        }
+        object.getCustomAttributes().put("de_customer_key", de.getCustomerKey());
+        object.getCustomAttributes().put("api_type", "DE_REST");
 
         // Fetch fields for this DE
         List<DataExtensionField> deFields = soapClient.retrieveDataExtensionFields(
@@ -727,20 +736,23 @@ During schema discovery, store information needed during read():
 
 ```java
 // Store API-specific metadata in customAttributes
-object.putCustomAttribute("api_type", "REST");           // REST, SOAP, DE_REST
-object.putCustomAttribute("api_endpoint", "/v1/interactions");
-object.putCustomAttribute("de_customer_key", "abc123");  // For Data Extensions
-object.putCustomAttribute("page_size", "50");            // API-specific page size
+if (object.getCustomAttributes() == null) {
+    object.setCustomAttributes(new java.util.HashMap<>());
+}
+object.getCustomAttributes().put("api_type", "REST");           // REST, SOAP, DE_REST
+object.getCustomAttributes().put("api_endpoint", "/v1/interactions");
+object.getCustomAttributes().put("de_customer_key", "abc123");  // For Data Extensions
+object.getCustomAttributes().put("page_size", "50");            // API-specific page size
 
 // IMPORTANT: Document API timezone behavior for read() phase
 // Many APIs return timestamps in non-UTC timezones without indicator!
-object.putCustomAttribute("api_timezone", "UTC");        // or "America/Chicago" for SFMC
-object.putCustomAttribute("timestamp_format", "ISO8601"); // or "EPOCH_MILLIS"
+object.getCustomAttributes().put("api_timezone", "UTC");        // or "America/Chicago" for SFMC
+object.getCustomAttributes().put("timestamp_format", "ISO8601"); // or "EPOCH_MILLIS"
 
 // During read(), retrieve this metadata:
-String apiType = object.getCustomAttributes().get("api_type");
-String endpoint = object.getCustomAttributes().get("api_endpoint");
-String timezone = object.getCustomAttributes().get("api_timezone");
+String apiType = (String) object.getCustomAttributes().get("api_type");
+String endpoint = (String) object.getCustomAttributes().get("api_endpoint");
+String timezone = (String) object.getCustomAttributes().get("api_timezone");
 ```
 
 ### API Timezone Patterns

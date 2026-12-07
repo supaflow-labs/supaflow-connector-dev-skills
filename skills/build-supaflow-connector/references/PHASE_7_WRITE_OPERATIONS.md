@@ -216,7 +216,7 @@ public ConnectorCapabilitiesConfig getCapabilitiesConfig() {
 
         // Schema capabilities
         .canAutoCreateSchema(true)
-        .schemaEvolutionModes(SchemaEvolutionMode.ALLOW_ALL, SchemaEvolutionMode.ALLOW_NEW_COLUMNS_ONLY)
+        .schemaEvolutionModes(SchemaEvolutionMode.ALLOW_ALL, SchemaEvolutionMode.COLUMN_LEVEL_ONLY)
         .defaultSchemaEvolutionMode(SchemaEvolutionMode.ALLOW_ALL)
 
         // Staging (for cloud warehouses/file destinations that upload first)
@@ -661,7 +661,7 @@ Use this pattern for SQL Server-style database destinations:
 2. Handle `request.isDdlOnly()` and `request.isZeroRows()` before requiring data files.
 3. Populate formatted names on the mapped target metadata.
 4. Create schema and an in-database staging table.
-5. Discover only `success_part_*.csv` under `request.getLocalDataPath()`.
+5. Discover only `success_part_*.csv.gz` under `request.getLocalDataPath()`.
 6. Bulk-load those local files into the staging table.
 7. Set tracking columns from `request.getSyncTime()` and `request.getJobDetailsId()`.
 8. Execute the requested `LoadMode` and `DestinationTableHandling`.
@@ -1008,8 +1008,8 @@ The executor writes TWO types of CSV files to `localDataPath`:
 
 | File Pattern | Contents | Usage |
 |--------------|----------|-------|
-| `success_part_*.csv` | Successfully processed records | Upload these to destination |
-| `error_part_*.csv` | Records that failed processing | DO NOT upload these |
+| `success_part_*.csv.gz` | Successfully processed records | Upload these to destination |
+| `error_part_*.csv.gz` | Records that failed processing | DO NOT upload these |
 
 **ANTI-PATTERN**: Looking for `<table_name>_*.csv`:
 ```java
@@ -1032,7 +1032,7 @@ public StageResponse stage(StageRequest request) throws ConnectorException {
             .filter(p -> {
                 String filename = p.getFileName().toString();
                 // CORRECT - Match platform naming
-                return filename.startsWith("success_part_") && filename.endsWith(".csv");
+                return filename.startsWith("success_part_") && filename.endsWith(".csv.gz");
             })
             .collect(Collectors.toList());
     }
@@ -1060,7 +1060,7 @@ public StageResponse stage(StageRequest request) throws ConnectorException {
 ```java
 // Using glob pattern
 PathMatcher matcher = FileSystems.getDefault()
-    .getPathMatcher("glob:**/success_part_*.csv");
+    .getPathMatcher("glob:**/success_part_*.csv.gz");
 
 List<Path> csvFiles = Files.walk(localDataPath)
     .filter(matcher::matches)
@@ -1340,7 +1340,7 @@ The PostgreSQL connector uses direct local CSV loading:
 
 2. load()
    ├── DDL-only / zero-row handling
-   ├── discover success_part_*.csv from localDataPath
+   ├── discover success_part_*.csv.gz from localDataPath
    ├── bulk-load local CSV into an in-database staging table
    ├── update tracking columns with request.syncTime + request.jobDetailsId
    └── execute LoadMode-specific merge/insert/overwrite SQL

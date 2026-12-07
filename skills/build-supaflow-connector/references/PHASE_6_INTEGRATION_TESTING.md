@@ -88,7 +88,7 @@ import static org.assertj.core.api.Assertions.*;
  * - Set environment variables: {NAME}_CLIENT_ID, {NAME}_CLIENT_SECRET, etc.
  * - These tests connect to the real API
  *
- * Run with: mvn test -Dtest={Name}ConnectorIT
+ * Run with: mvn test -Dsurefire.failIfNoSpecifiedTests=false -Dtest={Name}ConnectorIT
  */
 @EnabledIfEnvironmentVariable(named = "{NAME}_CLIENT_ID", matches = ".+")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -145,7 +145,6 @@ public class {Name}ConnectorIT {
 
         // Assert
         assertThat(response).isNotNull();
-        assertThat(response.isSuccess()).isTrue();
         assertThat(response.getDatasourceProductName()).isNotEmpty();
         assertThat(response.getDatasourceProductVersion()).isNotEmpty();
 
@@ -493,13 +492,13 @@ public class {Name}ConnectorIT {
             assertThat(advancedCursor)
                 .as("Bounded time cursor must advance exactly to cutoffTime")
                 .isEqualTo(cutoffTime);
-            IncrementalField advancedField = endCursor.stream()
-                .filter(f -> cursorFieldName.equals(f.getFieldName()))
-                .findFirst()
-                .orElseThrow();
-            assertThat(advancedField.getRecordCount())
-                .as("Cutoff cursor must not persist a boundary count")
-                .isNull();
+            // For the generic CutoffTimeSyncUtils path, an empty incremental window has count zero.
+            // For BaseJdbcConnector cutoff or VirtualCursorSyncUtils, assert isNull() instead.
+            if (secondSyncRecords.isEmpty()) {
+                IncrementalField cursor = endCursor.stream()
+                    .filter(f -> cursorFieldName.equals(f.getFieldName())).findFirst().orElseThrow();
+                assertThat(cursor.getRecordCount()).isZero();
+            }
         }
     }
 
@@ -652,8 +651,7 @@ For at least one incremental object, IT must validate:
    supplied cutoff.
 5. End-state presence: `ReadResponse.syncState.endCursorPosition` is non-null and non-empty after
    subsequent incremental reads.
-6. For a bounded time cursor, end state equals the supplied cutoff exactly and has
-   `recordCount == null`; the test must not accept a maximum returned record value instead.
+6. For a bounded time cursor, end state equals the supplied cutoff exactly and uses the count contract of the producer. JDBC cutoff and virtual cursors omit the count. For an empty incremental window, `CutoffTimeSyncUtils` sets the count to zero; the test must not accept a maximum returned record value instead.
 
 Do not satisfy both empty cases with one test or an opportunistic account state. Create an empty
 table/object fixture for the initial case and a known no-change half-open window for the subsequent
@@ -787,8 +785,11 @@ void testReadNonExistentObject() {
     // Create fake object metadata
     ObjectMetadata fakeObject = new ObjectMetadata();
     fakeObject.setName("non_existent_object_xyz");
-    fakeObject.putCustomAttribute("api_type", "REST");
-    fakeObject.putCustomAttribute("api_endpoint", "/v1/nonexistent");
+    if (fakeObject.getCustomAttributes() == null) {
+        fakeObject.setCustomAttributes(new java.util.HashMap<>());
+    }
+    fakeObject.getCustomAttributes().put("api_type", "REST");
+    fakeObject.getCustomAttributes().put("api_endpoint", "/v1/nonexistent");
 
     FieldMetadata field = new FieldMetadata();
     field.setName("id");
@@ -858,13 +859,13 @@ cd <platform-root>
 source export.env
 
 # Run all IT tests
-mvn -pl connectors/supaflow-connector-{name} -am test -Dtest={Name}ConnectorIT
+mvn -pl connectors/supaflow-connector-{name} -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest={Name}ConnectorIT
 
 # Run specific test
-mvn -pl connectors/supaflow-connector-{name} -am test -Dtest={Name}ConnectorIT#testConnectionSuccess
+mvn -pl connectors/supaflow-connector-{name} -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest={Name}ConnectorIT#testConnectionSuccess
 
 # Run with verbose output
-mvn -pl connectors/supaflow-connector-{name} -am test -Dtest={Name}ConnectorIT -X
+mvn -pl connectors/supaflow-connector-{name} -am test -Dsurefire.failIfNoSpecifiedTests=false -Dtest={Name}ConnectorIT -X
 ```
 
 ---

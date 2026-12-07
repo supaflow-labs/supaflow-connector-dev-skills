@@ -43,7 +43,7 @@
 - Set `createable=true` and `updateable=true` on all user-writable fields; set both to `false` **and** `readOnly=true` on system/auto fields (e.g., SFMC `_CustomObjectKey`). Missing flags will cause frontend MERGE validation to reject all fields.
 - Ensure `activationTargetField` is populated for every mapped field.
 - Mark merge-key candidates (primary keys, external IDs) so UI can auto-select them.
-- For child/association objects, set `requiresParentData` and `parentObjectName`, and emit parent ID context (see Phase 5 child/parent reads).
+- For child/association objects, set `parentTableName` and, when applicable, `parentControlledIncremental`, and emit parent ID context (see Phase 5 child/parent reads).
 - Keep cleanup idempotent: pre-run cleanup logs at DEBUG; post-run cleanup logs at WARN and uses throwing delete helpers.
 
 ### Find and Read Core Classes
@@ -231,7 +231,7 @@ private Map<String, Object> activationBehaviour;
  * Destination field name for activation.
  * Maps this source field to the target API field.
  */
-private String activationTargetField;
+private List<String> activationTargetField;
 // Example: Source field "email" maps to Salesforce field "Email"
 
 /**
@@ -249,15 +249,15 @@ private Boolean updateable;
  * Lookup relationship configuration for reference fields.
  * Used when the destination field is a relationship (e.g., AccountId).
  */
-private Map<String, Object> activationLookup;
-// Example:
-// {
+private List<Map<String, Object>> activationLookup;
+// One entry per mapped target field, in mapping order:
+// [{
 //   "reference_to": ["Account"],
 //   "relationship_name": "Account",
 //   "relationship_api_name": "Account",
 //   "parent_match_field": "External_ID__c",
 //   "parent_object_api_name": "Account"
-// }
+// }]
 ```
 
 ---
@@ -410,7 +410,7 @@ public LoadResponse load(LoadRequest request) throws ConnectorException {
         throw new ConnectorException(
             "Failed to load data: " + e.getMessage(),
             e,
-            ConnectorException.ErrorType.API_ERROR
+            ConnectorException.ErrorType.SERVER_ERROR
         );
     }
 }
@@ -565,10 +565,10 @@ public class ActivationDataWriter {
 
                         // Update callback with progress
                         callback.update(new CallbackStatusDto(
-                                successCount + errorCount,  // total processed
+                                null, null, successCount + errorCount,  // start, end, input row count
                                 successCount,               // output row count
                                 errorCount,                 // error count
-                                CallbackStatus.RUNNING
+                                null, CallbackStatus.IN_PROGRESS
                         ));
                     }
                 }
@@ -585,10 +585,8 @@ public class ActivationDataWriter {
 
         // Final callback update
         callback.update(new CallbackStatusDto(
-                successCount + errorCount,
-                successCount,
-                errorCount,
-                CallbackStatus.ENDED
+                null, null, successCount + errorCount,
+                successCount, errorCount, null, CallbackStatus.ENDED
         ));
 
         return new BatchResult(successCount, errorCount);
@@ -666,34 +664,26 @@ public class ActivationDataWriter {
             }
 
             // Get destination field name from activation_target_field
-            String targetFieldName = metadata.getActivationTargetField();
-            if (targetFieldName == null || targetFieldName.isBlank()) {
+            List<String> targetFields = metadata.getActivationTargetField();
+            if (targetFields == null || targetFields.isEmpty()) {
                 throw new ConnectorException(
                         String.format("Field '%s' is missing activation_target_field", sourceFieldName),
                         ConnectorException.ErrorType.CONFIGURATION_ERROR);
             }
 
-            // Handle lookup relationships
-            if (metadata.getActivationLookup() != null) {
-                handleLookupField(obj, metadata, rawValue);
-                continue;
-            }
-
-            // Handle null values
-            if (rawValue == null || rawValue.toString().isEmpty()) {
-                if (insertNulls) {
-                    fieldsToNull.add(targetFieldName);
+            List<Map<String, Object>> lookups = metadata.getActivationLookup();
+            for (int i = 0; i < targetFields.size(); i++) {
+                String target = targetFields.get(i);
+                Map<String, Object> lookup = lookups != null && i < lookups.size() ? lookups.get(i) : null;
+                if (lookup != null && !lookup.isEmpty()) {
+                    handleLookupField(obj, lookup, rawValue);
+                } else if (rawValue == null || rawValue.toString().isEmpty()) {
+                    if (insertNulls) fieldsToNull.add(target);
+                } else {
+                    String value = rawValue.toString();
+                    obj.setField(target, convertValue(trimWhitespace ? value.trim() : value, metadata));
                 }
-                continue;
             }
-
-            // Convert and set value
-            String stringValue = rawValue.toString();
-            if (trimWhitespace) {
-                stringValue = stringValue.trim();
-            }
-            Object convertedValue = convertValue(stringValue, metadata);
-            obj.setField(targetFieldName, convertedValue);
         }
 
         if (!fieldsToNull.isEmpty()) {
@@ -706,10 +696,7 @@ public class ActivationDataWriter {
     /**
      * Handle lookup/relationship fields.
      */
-    private void handleLookupField(ApiObject obj, FieldMetadata metadata, Object rawValue) {
-        Map<String, Object> lookup = metadata.getActivationLookup();
-        if (lookup == null) return;
-
+    private void handleLookupField(ApiObject obj, Map<String, Object> lookup, Object rawValue) {
         String relationshipName = (String) lookup.get("relationship_api_name");
         String parentMatchField = (String) lookup.get("parent_match_field");
         String parentObject = (String) lookup.get("parent_object_api_name");
@@ -879,8 +866,9 @@ applyActivationBehaviour(writer, targetMetadata.getActivationBehaviour());
 
 4. **Map fields using activation_target_field**:
 ```java
-String targetFieldName = metadata.getActivationTargetField();
-sObject.setField(targetFieldName, convertedValue);
+for (String targetField : metadata.getActivationTargetField()) {
+    sObject.setField(targetField, convertedValue);
+}
 ```
 
 ---

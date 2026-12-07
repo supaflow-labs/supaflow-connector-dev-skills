@@ -172,12 +172,12 @@ mvn clean install
 - Always set `originalDataType` on every `FieldMetadata`.
 - Always choose incremental state by source capability, not by connector base class. If a
   time-based source can enforce an exclusive upper bound (`cursor < cutoffTime`), it MUST use a
-  cutoff-time window and persist the cutoff without `recordCount`; this includes JDBC connectors,
+  cutoff-time window and persist the supplied cutoff; this includes JDBC connectors,
   which must opt into the base cutoff hook instead of inheriting the count-based fallback. Use
   boundary counts only when the source cannot enforce a reliable upper cutoff.
 - Treat initial and subsequent empty cutoff windows differently. An empty initial baseline MUST
   return no end cursor so bootstrap remains initial. An empty subsequent incremental window MUST
-  advance to the supplied cutoff with `recordCount == null`. Enforce this in shared SDK behavior
+  advance to the supplied cutoff. JDBC cutoff and virtual cursors omit the count. The generic `CutoffTimeSyncUtils` emits a zero count for an empty incremental window. Enforce this in shared SDK behavior
   and prove both cases in connector IT; do not add a connector-local cursor workaround.
 - Never treat cursor position as a single scalar; respect incremental field structures.
 - Always run cursor identification (`identifyCursorFields()` or equivalent) and lock cursor fields.

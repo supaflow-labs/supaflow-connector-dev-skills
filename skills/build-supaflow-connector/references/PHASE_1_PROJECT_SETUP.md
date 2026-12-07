@@ -227,7 +227,7 @@ public class {Name}Connector implements SupaflowConnector {
 
     @Override
     public String getIcon() {
-        // TODO: Phase 2 - return Base64 encoded SVG icon
+        // TODO: Phase 2 - return raw SVG markup
         return null;
     }
 

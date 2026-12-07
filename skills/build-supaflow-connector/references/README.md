@@ -19,7 +19,7 @@ rsync -a "$SKILL_SRC"/ ~/.codex/skills/build-supaflow-connector/
 Example with this repo:
 
 ```bash
-rsync -a /path/to/supaflow-connector-skills/skills/build-supaflow-connector/ ~/.codex/skills/build-supaflow-connector/
+rsync -a /path/to/supaflow-connector-dev-skills/skills/build-supaflow-connector/ ~/.codex/skills/build-supaflow-connector/
 ```
 
 Install a real directory with `rsync`; do not use a symlink. Some Codex skill
@@ -269,7 +269,7 @@ These are mandatory in addition to `verify_connector.sh`:
      `[previousCutoff, currentCutoff)` window, including JDBC connectors.
    - JDBC connectors explicitly opt into the base cutoff-time hook; inheriting the base
      count-at-boundary fallback is not sufficient when the database supports `cursor < cutoff`.
-   - Cutoff end state stores `value=currentCutoff` with `recordCount=null`; result maximums and
+   - Cutoff end state stores `value=currentCutoff` with the count contract of the selected SDK helper; result maximums and
      boundary counts do not control advancement.
    - Empty initial baselines return no end cursor and remain initial; empty subsequent
      incremental windows advance to `currentCutoff`.

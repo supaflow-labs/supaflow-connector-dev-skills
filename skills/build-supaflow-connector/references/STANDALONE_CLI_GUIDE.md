@@ -31,7 +31,7 @@ These are source templates, not standalone destination/activation templates.
 
 ## Prerequisites
 
-- Node.js 18+ and a Supaflow CLI build that includes authoring. Run
+- Node.js 18+ and Supaflow CLI 0.9.0 or later. Run
   `supaflow connectors --help`; confirm `init`, `check`, `test`, `lock`, and
   `build` exist. If missing, report that the installed CLI lacks the required
   authoring commands; do not edit its feature flag or invent a command.
@@ -61,7 +61,7 @@ Docker deployment also needs no CLI login or registration.
 ## Scaffold and Prove the MVP
 
 Use ordinary dependency resolution when downloads are allowed. For a local-only
-dependency run, use `--offline` on init, check, test and build. This requires
+dependency run, use `--offline` on init, check, test, lock, manifest generate and build. This requires
 the selected toolchain and dependencies to be available locally. A working
 `uv --version` alone does not establish that the required packages are present.
 

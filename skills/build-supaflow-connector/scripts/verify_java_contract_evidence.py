@@ -249,25 +249,30 @@ def verify_cutoff_state(connector_dir: Path) -> list[str]:
         for body in test_methods.values()
         if "initialSync(false)" in body and _contains_empty_evidence(body)
     ]
-    helper_bodies = "\n".join(
-        body
-        for name, body in all_methods.items()
-        if re.search(r"cutoff|cursor|state", name, re.IGNORECASE)
-    )
+
+    main_text = _read(_java_files(connector_dir / "src/main"))
+    null_count = r"\.isNull\(\)"
+    zero_count = r"\.(?:isZero\(\)|isEqualTo\(0[Ll]?\))"
+    if "BaseJdbcConnector" in main_text or "VirtualCursorSyncUtils" in main_text:
+        count_assertion = null_count
+    elif "CutoffTimeSyncUtils" in main_text:
+        count_assertion = zero_count
+    else:
+        # Producers with their own cutoff implementation document their count in the IT.
+        count_assertion = f"(?:{null_count}|{zero_count})"
+
+    def asserts_cutoff(body: str) -> bool:
+        value_asserted = re.search(
+            r"getValue\(\)[^;]*\.isEqualTo\([^;]*cutoff", body, re.IGNORECASE
+        )
+        count_asserted = re.search(r"getRecordCount\(\)[^;]*" + count_assertion, body)
+        return "getEndCursorPosition" in body and bool(value_asserted and count_asserted)
+
     incremental_proven = any(
-        "cutoffTime(" in body
-        and (
-            (
-                "getEndCursorPosition" in body
-                and "getRecordCount" in body
-                and re.search(r"getRecordCount\(\)[\s\S]{0,200}\.isNull\(\)", body)
-            )
-            or (
-                re.search(r"assert\w*(?:Cutoff|Cursor|State)\w*\s*\(", body)
-                and "getEndCursorPosition" in helper_bodies
-                and "getValue" in helper_bodies
-                and "getRecordCount" in helper_bodies
-                and ".isNull()" in helper_bodies
+        "cutoffTime(" in body and (
+            asserts_cutoff(body) or any(
+                re.search(rf"\b{re.escape(name)}\s*\(", body) and asserts_cutoff(helper)
+                for name, helper in all_methods.items() if name.startswith("assert")
             )
         )
         for body in empty_incremental
@@ -275,7 +280,7 @@ def verify_cutoff_state(connector_dir: Path) -> list[str]:
     if not incremental_proven:
         failures.append(
             "Missing cutoff-state IT: an empty subsequent incremental window "
-            "must assert end cursor equals cutoff and recordCount is null"
+            "must assert end cursor equals the supplied cutoff and verify the producer’s boundary count"
         )
 
     return failures

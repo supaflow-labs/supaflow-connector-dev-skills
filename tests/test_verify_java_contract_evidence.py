@@ -420,6 +420,18 @@ class DemoConnector extends BaseJdbcConnector {
             any("bulk fetch-path assertion" in failure for failure in failures)
         )
 
+    def test_accepts_generic_sdk_empty_window_count(self) -> None:
+        connector = next((self.connector_dir / "src/main").rglob("DemoConnector.java"))
+        connector.write_text("class DemoConnector { void read() { CutoffTimeSyncUtils.applyCutoffTimeToResult(result, request, cutoff); } }")
+        self._write_test("DemoSourceConnectorIT.java", GOOD_SOURCE_IT.replace(
+            "getRecordCount()).isNull()", "getRecordCount()).isZero()"))
+        self.assertEqual([], MODULE.verify("cutoff-state", "demo", self.root))
+
+    def test_requires_cutoff_value_assertion(self) -> None:
+        self._write_test("DemoSourceConnectorIT.java", GOOD_SOURCE_IT.replace(
+            "getValue()).isEqualTo(expectedCutoff)", "getValue()).isNotNull()"))
+        self.assertTrue(MODULE.verify("cutoff-state", "demo", self.root))
+
     def test_rejects_empty_initial_cursor_advancement(self) -> None:
         bad_source = GOOD_SOURCE_IT.replace(
             "getEndCursorPosition()).isNull()",

@@ -98,9 +98,16 @@ Before proceeding, you MUST be able to answer:
 
 Some API objects are children that require a parent key (e.g., SFMC `campaign_assets` needs `campaignId`). When implementing these:
 
-- **Mark the schema**: set `ObjectMetadata.requiresParentData=true` and `parentObjectName` to the parent table. For activation-style association objects, also set `supaObjectType=ASSOCIATION` if applicable.
-- **Persist parent context**: In ingestion, write parent IDs to the job context CSV and include `parent_row_count` in `job_parameters` (V2 uses this to size the child read). Missing parent rows should short-circuit with a clear warning.
-- **Fail fast without parent**: In `read()`, if `requiresParentData` is true and no parent IDs are provided, throw a validation error rather than making API calls.
+- **Mark the schema**: set `ObjectMetadata.parentTableName` to the parent table and set `parentControlledIncremental` when the parent controls incremental discovery. For activation-style association objects, also set `supaObjectType=ASSOCIATION` if applicable.
+  For a child whose parent controls its incremental sync:
+
+  ```java
+  child.setParentTableName(parentTableName);
+  child.setParentControlledIncremental(true);
+  ```
+
+- **Persist parent context**: In ingestion, use the parent relationship from `SourceMetadataCatalog` and the runtime parent context in `PipelineJobParameters`; write parent IDs to the job context CSV and include `parent_row_count` in `job_parameters` (V2 uses this to size the child read). Missing parent rows should short-circuit with a clear warning.
+- **Fail fast without parent**: In `read()`, if the child requires a parent and the expected job context is absent, throw a validation error rather than making API calls.
 - **Honor parent_row_count**: Log and use the hint to pre-size buffers/batches; it also documents the dependency in logs.
 - **Cleanup expectations**: Child jobs may have zero parents; treat that as a no-op (return empty ReadResponse) instead of failure.
 
@@ -196,7 +203,7 @@ public ReadResponse read(ReadRequest request) throws ConnectorException {
                  cutoffTimeStr);
 
         // STEP 3: Route to appropriate reader based on object type
-        String apiType = objectMetadata.getCustomAttributes().get("api_type");
+        String apiType = (String) objectMetadata.getCustomAttributes().get("api_type");
         RecordProcessor processor = request.getRecordProcessor();
 
         // Routing by api_type is optional. Use it for multi-surface connectors
@@ -351,7 +358,7 @@ private void fetchAndProcessRecords(ObjectMetadata metadata,
                                     RecordProcessor processor,
                                     String cutoffTimeStr) throws ConnectorException {
 
-    String endpoint = metadata.getCustomAttributes().get("api_endpoint");
+    String endpoint = (String) metadata.getCustomAttributes().get("api_endpoint");
     String cursorFieldName = CutoffTimeSyncUtils.getCursorFieldName(metadata);
 
     // Build query URL from SDK-computed time bounds
@@ -883,7 +890,7 @@ public ReadResponse read(ReadRequest request) throws ConnectorException {
     // Route to appropriate reader based on object type.
     // api_type routing is optional; metadata-driven connectors can route by
     // object name, endpoint custom attributes, or declared source metadata.
-    String apiType = metadata.getCustomAttributes().get("api_type");
+    String apiType = (String) metadata.getCustomAttributes().get("api_type");
 
     if ("REST".equals(apiType)) {
         readRestObject(metadata, request, cutoffTimeStr);
@@ -911,7 +918,7 @@ public ReadResponse read(ReadRequest request) throws ConnectorException {
 - Records with cursor values → replaces with cutoffTime
 - Records with null cursor values → creates end fields from cutoffTime
 - Empty initial baseline → shared response policy suppresses the end cursor
-- Empty subsequent incremental window → advances to cutoffTime with `recordCount == null`
+- Empty subsequent incremental window → advances to cutoffTime with a zero count for the generic cutoff helper, or no count for JDBC cutoff and virtual cursors
 
 ---
 
@@ -978,7 +985,7 @@ Before proceeding to Phase 6, confirm ALL of the following:
 | ☐ ReadResponse has correct hasMore | Code review |
 | ☐ ReadResponse has updated cursor position | Code review |
 | ☐ Empty initial baseline has no end cursor | IT with deterministic empty fixture |
-| ☐ Empty subsequent incremental window advances exactly to cutoff with no recordCount | IT |
+| ☐ Empty subsequent incremental window advances exactly to cutoff with the count expected from the chosen helper | IT |
 | ☐ All object types can be read | Test each type |
 | ☐ CHECK 1, 2, 3, 8 pass | Verification script |
 
