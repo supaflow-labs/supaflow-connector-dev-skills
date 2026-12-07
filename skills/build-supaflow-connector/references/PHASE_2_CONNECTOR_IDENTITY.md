@@ -83,7 +83,7 @@ public String getName() throws ConnectorException {
 
 ## Step 3: Implement getIcon()
 
-Return Base64-encoded SVG icon:
+Return UTF-8 SVG markup beginning with `<svg`:
 
 ```java
 @Override
@@ -94,7 +94,7 @@ public String getIcon() {
             return "";
         }
         byte[] bytes = is.readAllBytes();
-        return Base64.getEncoder().encodeToString(bytes);
+        return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     } catch (IOException e) {
         log.warn("Failed to load icon", e);
         return "";
@@ -114,7 +114,7 @@ public String getIcon() {
     Path iconPath = Path.of("/path/to/supaflow-www/public/connectors/salesforce_marketing_cloud.svg");
     try {
         byte[] bytes = Files.readAllBytes(iconPath);
-        return Base64.getEncoder().encodeToString(bytes);
+        return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     } catch (IOException e) {
         log.warn("Failed to load icon from {}", iconPath, e);
         return "";
@@ -580,7 +580,7 @@ public class SfmcConnector implements SupaflowConnector {
             if (is == null) {
                 return "";
             }
-            return Base64.getEncoder().encodeToString(is.readAllBytes());
+            return new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (IOException e) {
             log.warn("Failed to load icon", e);
             return "";
@@ -741,6 +741,16 @@ grep -A3 "artifactId>commons-codec" ../../pom.xml
 # If found, DO NOT specify version in connector POM
 ```
 
+For OpenCSV, declare the version in the connector POM. The effective parent does not manage it.
+
+```xml
+<dependency>
+    <groupId>com.opencsv</groupId>
+    <artifactId>opencsv</artifactId>
+    <version>5.11.2</version>
+</dependency>
+```
+
 ### Dependencies Managed by Parent POM
 
 **Common utilities** (NEVER specify version in connector POM):
@@ -751,12 +761,6 @@ grep -A3 "artifactId>commons-codec" ../../pom.xml
     <groupId>commons-codec</groupId>
     <artifactId>commons-codec</artifactId>
     <!-- Version managed by parent POM: 1.16.0 -->
-</dependency>
-
-<dependency>
-    <groupId>com.opencsv</groupId>
-    <artifactId>opencsv</artifactId>
-    <!-- Version managed by parent POM: 5.11.2 -->
 </dependency>
 
 <dependency>
@@ -861,7 +865,6 @@ grep -A3 "artifactId>commons-codec" ../../pom.xml
 |------------|---------------|------|
 | commons-codec | 1.16.0 | Omit version |
 | commons-io | 2.14.0 | Omit version |
-| opencsv | 5.11.2 | Omit version |
 | slf4j-api | 2.0.9 | Omit version |
 | jackson-* | 2.18.2 | Omit version |
 | mockito-core | 5.15.2 | Omit version |

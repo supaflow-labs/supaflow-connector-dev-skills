@@ -71,9 +71,7 @@ In Codex invoke `$build-supaflow-connector` with the same inputs. See the
 for prerequisites, source templates, lifecycle tests, tenant registration and
 local private-agent deployment. It uses no platform clone or Maven verifier.
 
-Standalone authoring requires an authoring-enabled CLI bundle and a compatible
-agent image; these instructions do not enable commands missing from a public
-CLI release. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
+The public Supaflow CLI supports standalone Python authoring from 0.9.0. Deployment needs a compatible agent image. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
 [Docker agent deployment guide](https://www.supa-flow.io/docs/settings/agents#deploying-a-self-hosted-docker-agent)
 rather than creating new enrollment steps. Installing the skill does not publish
 packages, enroll an agent, or register/deploy a connector.

@@ -1016,7 +1016,7 @@ if [[ -n "$CONNECTOR_DISPLAY_NAME" ]]; then
     if find "$CONNECTOR_DIR/src/main/resources" -name "*.svg" -print -quit 2>/dev/null | grep -q .; then
         echo "✓ Found bundled SVG icon in connector resources"
         ICON_FOUND="yes"
-    elif grep -rq "<svg\|getResourceAsStream\|Base64\|ICON" "$CONNECTOR_SRC_DIR" --include="*.java" 2>/dev/null; then
+    elif grep -rq "<svg\|getResourceAsStream\|ICON" "$CONNECTOR_SRC_DIR" --include="*.java" 2>/dev/null; then
         echo "✓ Found getIcon() bundled/embedded icon implementation"
         ICON_FOUND="yes"
     fi
@@ -1331,7 +1331,7 @@ if [[ -n "$IT_TEST_FILE" ]]; then
     fi
 else
     echo "❌ ERROR: No integration test file found (*IT.java)"
-    echo "   → Create IT tests following CONNECTOR_TESTING_SKILL.md"
+    echo "   → Create IT tests following references/PHASE_6_INTEGRATION_TESTING.md"
     echo "   → IT tests validate the full connector lifecycle"
     ERRORS=$((ERRORS + 1))
 fi
@@ -1977,7 +1977,7 @@ if $IS_DESTINATION_CONNECTOR; then
             echo "✓ Test coverage uses realistic success_part_* file patterns"
         else
             echo "⚠️  WARNING: IT tests may use simplified CSV file names"
-            echo "   → Should use production patterns: success_part_*.csv or success_part_*.jsonl"
+            echo "   → Should use production patterns: success_part_*.csv.gz or success_part_*.jsonl"
             echo "   → Simplified names don't catch stage file discovery issues"
             WARNINGS=$((WARNINGS + 1))
         fi
@@ -2189,7 +2189,6 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 PARENT_MANAGED_DEPS=(
     "commons-codec"
     "commons-io"
-    "opencsv"
     "slf4j-api"
 )
 

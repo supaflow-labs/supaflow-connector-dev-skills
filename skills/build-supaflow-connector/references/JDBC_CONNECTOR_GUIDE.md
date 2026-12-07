@@ -155,7 +155,7 @@ If the connector should also be a destination, do not use the stubs above. Add `
 
 - `stage()` returns `StageResponse.noOp(...)` because direct database destinations load from `LoadRequest.getLocalDataPath()`.
 - `load()` handles `request.isDdlOnly()` and `request.isZeroRows()` before requiring `localDataPath`.
-- `load()` discovers `success_part_*.csv` files from `request.getLocalDataPath()` and ignores error files.
+- `load()` discovers `success_part_*.csv.gz` files from `request.getLocalDataPath()` and ignores error files.
 - `load()` creates an in-database staging table, bulk-loads local CSV data, updates tracking columns with `request.getSyncTime()` and `request.getJobDetailsId()`, then executes the requested load mode.
 - Staging and target data columns remain physically nullable even when source metadata has
   `nillable=false`; additive columns are nullable as well.

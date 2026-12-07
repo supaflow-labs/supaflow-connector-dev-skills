@@ -562,7 +562,8 @@ if (!isInitialSync && cursorPosition != null) {
 **DO:**
 ```java
 if (!isInitialSync && cursorPosition != null) {
-    Long lookback = request.getLookbackTimeSeconds();
+    // Use the connector's validated lookback setting, in seconds.
+    long lookback = lookbackTimeSeconds;
     String effectiveCursor = applyLookback(cursorPosition, lookback);
     url += "?modifiedAfter=" + effectiveCursor;
 }
@@ -655,8 +656,7 @@ is materialized can make the next run behave as an incremental-only change/delet
 SDK must suppress that cursor. Connector IT must separately prove:
 
 - empty initial baseline: `endCursorPosition == null`
-- empty subsequent incremental window: end cursor equals the supplied cutoff and
-  `recordCount == null`
+- empty subsequent incremental window: end cursor equals the supplied cutoff (JDBC cutoff and virtual cursors omit the count; the generic cutoff helper emits zero for this empty window)
 
 **See**: Phase 5 documentation, Step 2 "Choose the Right Incremental Boundary Strategy"
 
@@ -677,8 +677,11 @@ return obj;
 ```java
 ObjectMetadata obj = new ObjectMetadata();
 obj.setName("journey");
-obj.putCustomAttribute("api_type", "REST");
-obj.putCustomAttribute("api_endpoint", "/interaction/v1/interactions");
+if (obj.getCustomAttributes() == null) {
+    obj.setCustomAttributes(new java.util.HashMap<>());
+}
+obj.getCustomAttributes().put("api_type", "REST");
+obj.getCustomAttributes().put("api_endpoint", "/interaction/v1/interactions");
 return obj;
 ```
 
@@ -758,10 +761,15 @@ public DatasourceInitResponse init(Map<String, Object> connectionProperties) thr
 **DO:**
 ```java
 public DatasourceInitResponse init(Map<String, Object> connectionProperties) throws ConnectorException {
-    JsonNode info = api.get("/system/info");
+    JsonNode info;
+    try {
+        info = api.get("/system/info", tokenManager.getAccessToken());
+    } catch (IOException ex) {
+        throw new ConnectorException("Could not read system information", ex,
+                ConnectorException.ErrorType.IO_ERROR);
+    }
 
     DatasourceInitResponse response = new DatasourceInitResponse();
-    response.setSuccess(true);
     response.setDatasourceProductName(getName());
     response.setDatasourceProductVersion(info.get("version").asText());
     return response;
@@ -1059,7 +1067,7 @@ String targetName = namespaceRules.getTableName(
     defaultCatalog, defaultSchema,
     sourceObj.getCatalog(), sourceObj.getSchema(), sourceObj.getName()
 );
-dest.setName(IdentifierFormatter.formatSnakeCase(targetName));
+dest.setName(targetName);  // getTableName already applied the namespace rules.
 ```
 
 **Detection**: Verify script CHECK 17 (enhanced)
@@ -1105,20 +1113,13 @@ format.
 public ObjectMetadata mapToTargetObject(...) {
     ObjectMetadata dest = new ObjectMetadata();
 
-    // Map source fields
-    for (FieldMetadata field : sourceObj.getFields()) {
-        dest.addField(field);
-    }
-
-    // WRONG - Adding tracking columns manually
-    dest.addField(FieldMetadata.builder()
-        .name("_supa_synced")
-        .canonicalType(CanonicalType.INSTANT)
-        .build());
-    dest.addField(FieldMetadata.builder()
-        .name("_supa_job_id")
-        .canonicalType(CanonicalType.STRING)
-        .build());
+    List<FieldMetadata> fields = new ArrayList<>(sourceObj.getFields());
+    // WRONG - Adding a tracking column manually duplicates the writer's column.
+    FieldMetadata synced = new FieldMetadata();
+    synced.setName("_supa_synced");
+    synced.setCanonicalType(CanonicalType.INSTANT);
+    fields.add(synced);
+    dest.setFields(fields);
 
     return dest;
 }
@@ -1133,10 +1134,12 @@ public ObjectMetadata mapToTargetObject(...) {
 **Solution**: Let writer/schema mapper handle tracking columns
 ```java
 // CORRECT - Just map source fields
+List<FieldMetadata> mappedFields = new ArrayList<>();
 for (FieldMetadata field : sourceObj.getFields()) {
     FieldMetadata mappedField = mapFieldWithNaming(field);
-    dest.addField(mappedField);
+    mappedFields.add(mappedField);
 }
+dest.setFields(mappedFields);
 // Writer automatically adds:
 // - _supa_synced (timestamp)
 // - _supa_job_id (string)
@@ -1151,7 +1154,7 @@ for (FieldMetadata field : sourceObj.getFields()) {
 
 **Severity**: CRITICAL
 
-**Problem**: Looking for `<table>_*.csv` instead of platform's `success_part_*.csv`.
+**Problem**: Looking for `<table>_*.csv` instead of platform's `success_part_*.csv.gz`.
 
 ```java
 // WRONG
@@ -1168,7 +1171,7 @@ public StageResponse stage(StageRequest request) {
 ```
 
 **Why It's Wrong**:
-- Platform writes: `success_part_0_uuid.csv`, `success_part_1_uuid.csv`, etc.
+- Platform writes: `success_part_0_uuid.csv.gz`, `success_part_1_uuid.csv.gz`, etc.
 - Looking for `<table>_*.csv` finds **zero files**
 - stage()/load() thinks there's no data, uploads or loads nothing
 - load() fails silently (empty staging area)
@@ -1181,7 +1184,7 @@ List<Path> csvFiles = Files.walk(localDataPath)
     .filter(Files::isRegularFile)
     .filter(p -> {
         String filename = p.getFileName().toString();
-        return filename.startsWith("success_part_") && filename.endsWith(".csv");
+        return filename.startsWith("success_part_") && filename.endsWith(".csv.gz");
     })
     .collect(Collectors.toList());
 ```
@@ -1340,7 +1343,7 @@ void testStage() {
 ```
 
 **Why It's Wrong**:
-- Test uses `test_table.csv`, production uses `success_part_0_uuid.csv`
+- Test uses `test_table.csv`, production uses `success_part_0_uuid.csv.gz`
 - Test passes, production fails (wrong file pattern)
 - Doesn't test namespace prefix application
 - Doesn't test sync_id propagation
@@ -1352,15 +1355,17 @@ void testStage() {
 @Test
 void testStage() {
     // Use production naming convention
-    Path successFile = testDir.resolve("success_part_0_12345.csv");
-    Files.write(successFile, csvContent);
+    Path successFile = testDir.resolve("success_part_0_12345.csv.gz");
+    try (var out = new java.util.zip.GZIPOutputStream(Files.newOutputStream(successFile))) {
+        out.write(csvContent);
+    }
 
     // Verify namespace prefix applied
     ObjectMetadata dest = connector.mapToTargetObject(source, namespaceRules, null);
     assertTrue(dest.getName().startsWith(pipelinePrefix),
         "Table name should have pipeline prefix");
 
-    // stage() must find success_part_*.csv
+    // stage() must find success_part_*.csv.gz
     StageResponse response = connector.stage(request);
     assertTrue(response.isSuccess());
 }
