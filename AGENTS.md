@@ -4,6 +4,11 @@
 - Develop on a task branch and describe requirements, intentional constraints, non-goals, and verification in the PR template. Review concrete requirement violations separately from optional improvements.
 - Commit, push and merge only with user authorization; use merge commits and never bypass gates. A merge does not authorize deployment, database access, or external publication.
 
+## Connector authoring guidance
+
+- Keep the [standalone guide](skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md) and [public skill](public/build-supaflow-connector/SKILL.md) aligned. Distinguish CLI wheel projects from the platform Java and dlt workflows. Keep the public skill self-contained for downstream packages.
+- When changing the public skill, check the byte-for-byte copies and SHA-256 pins in the AI and Claude plugin repositories. Keep local authoring separate from hosted MCP operations, live access and deployment.
+
 ## Main branch enforcement
 
 - The main-branch protection rollout requires PRs, resolved conversations, merge commits, `PR checks` and `Codex review / main`, with no bypass actors. Verify live rule activation and successful current-head evidence before claiming enforcement.

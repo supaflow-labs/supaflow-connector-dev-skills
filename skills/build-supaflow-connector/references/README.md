@@ -2,7 +2,7 @@
 
 This directory contains standalone CLI and platform-repository workflows for building Supaflow connectors.
 
-For a standalone Python source, start with [STANDALONE_CLI_GUIDE.md](STANDALONE_CLI_GUIDE.md). The platform phases, verifier commands, and platform-root requirements in this reference apply only to the platform workflow.
+For a standalone Python source or structured destination, start with [STANDALONE_CLI_GUIDE.md](STANDALONE_CLI_GUIDE.md). The platform phases, verifier commands, and platform-root requirements in this reference apply only to the platform workflow.
 
 ## Codex Quick Start (Codex-Specific)
 
@@ -73,7 +73,7 @@ test_credentials: STRIPE_API_KEY
 
 | Phase | File | Purpose | Gate Checks |
 |-------|------|---------|-------------|
-| Standalone | `STANDALONE_CLI_GUIDE.md` | CLI source authoring, tests, registration, local deployment | CLI check/test/build; authorized E2E |
+| Standalone | `STANDALONE_CLI_GUIDE.md` | CLI source and destination authoring, tests, registration, local deployment | CLI check/test/build; authorized E2E |
 | 1 | `PHASE_1_PROJECT_SETUP.md` | Project structure, pom.xml, shell class | 9, 14, 25 |
 | 2 | `PHASE_2_CONNECTOR_IDENTITY.md` | getType, getName, properties, capabilities | 4, 5, 6, 11, 26 |
 | 3 | `PHASE_3_CONNECTION_AUTH.md` | setRuntimeContext, init, OAuth | 7, 10 |

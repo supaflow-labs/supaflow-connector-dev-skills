@@ -1,4 +1,4 @@
-# Standalone Python Source Connectors
+# Standalone Python Sources and Destinations
 
 Use this workflow for a connector in its own Python project, with the Supaflow
 CLI owning scaffolding, locks, tests and builds. Both Claude Code
@@ -18,7 +18,7 @@ asking for missing information:
 - `connector_name`: canonical local name, such as `MVP_RECORDS`.
 - `group_id`: the intended lowercase group, such as `com.acme`, or the
   organization's existing group. Reservation is needed only at registration.
-- `template`: `custom-source` (SDK-only MVP), `api-source`, or `sql-source`.
+- `template`: `custom-destination`, `custom-source` (SDK-only MVP), `api-source`, or `sql-source`.
 - `version`: a development version such as `0.1.0.dev1` for a new project.
 - For a real integration: authentication, objects, fields, pagination, rate
   limits and incremental behavior; credential variable names, never values.
@@ -27,7 +27,7 @@ asking for missing information:
 
 Choose `custom-source` for the minimal SDK example unless the user's source needs
 one of the higher-level adapters. Existing projects keep their chosen template.
-These are source templates, not standalone destination/activation templates.
+For a structured destination use the destination instructions below.
 
 ## Prerequisites
 
@@ -88,7 +88,36 @@ If offline resolution lacks a required package, report the missing dependency
 when known. Obtain approval before switching to downloads on a restricted run.
 Let the CLI generate the new project's locks.
 
-The SDK-only starter declares a required `recordPrefix` property, discovers
+## Build a structured destination
+
+Confirm `supaflow connectors init --help` lists `custom-destination`. If absent,
+report that this CLI needs a destination-capable release. The local stdio MCP
+tool `connectors_init` accepts the same template when available.
+
+```bash
+supaflow connectors init ./orders --template custom-destination --name ORDERS --group com.example
+supaflow connectors check --project ./orders
+supaflow connectors test --project ./orders
+```
+
+Keep the SDK definition's `kind="destination"` and unsupported read behavior.
+Declare the actual load modes, naming, staging, explicit load and evolution
+policies. Replace temporary JSON lines with durable storage and implement
+destination schema discovery. The test writer stores values as text. Validate
+real types and nulls against the target. Keep managed provisioning and
+credential issuance in the trusted platform runtime.
+
+Use the generated `DestinationHarness` to exercise `map_target`, `stage_rows`
+and `load_stage`. Test an existing target, name collisions, additive and rejected
+schema changes, empty batches and unsupported writes. Check exact destination
+rows and system columns after an append. Regenerate the manifest, refresh locks
+after dependency changes and run check, test and build. Install the wheel with
+its locked dependencies into a clean environment outside the checkout and
+repeat the write and readback through the installed entry point.
+
+## Implement a source
+
+The SDK-only source starter declares a required `recordPrefix` property, discovers
 `records` with an `id` primary key, and emits `example-1` and `example-2` when
 configured with `example`. Run its generated tests before extending it.
 
@@ -130,6 +159,53 @@ Compare `connector.min_platform_version` in the generated and packaged `connecto
 Use the returned `artifactDir`, not a guessed filename. Deploy the whole artifact
 directory. Never lower compatibility requirements just to make an older agent
 accept a new SDK. Use a compatible image and preserve integrity/policy checks.
+
+## Local SDK regression checks
+
+Check `supaflow connectors test --help` for `--suite` and run
+`supaflow connectors doctor --project ./orders` with the actual project path.
+The SDK suites require compatible testkit and toolchain packages (0.1.1 preview).
+A CLI flag or a legacy pytest-only result does not establish SDK coverage.
+
+Run `supaflow connectors test --project ./orders --json` before E2E. Inspect
+`checks` or `error.checks`, pytest skips and failures. Report any `untested`
+behavior even on success. Review `not_applicable` against declared capabilities.
+The full run checks the installed wheel with available fixtures and runs
+project pytest from source. Focused runs skip pytest. Use `--suite metadata`,
+`projection`, `incremental`, `destination` or `schema-evolution` on source,
+or `--suite wheel` on the installed package. Without fixtures, wheel success
+can mean only import and construction. Local stdio MCP `connectors_test`
+accepts the same `suite` names.
+
+Keep `tests/connector_fixture.py` deterministic. Use disposable local data.
+`--offline` controls dependency resolution and cannot prevent project code
+from contacting a live service. Use `--live` separately without a suite
+only for authorized project tests. Validate the agent runtime separately.
+
+- **Source** — `local_source(work_dir)` yields config. Set
+  `CONNECTOR_FIXTURE.sample_records_by_resource` to ordered rows. Include a
+  non-key, non-cursor field so projection has something to drop. Cover
+  repeated discovery, primary keys, cursor flags, unsupported fields and
+  subset reads. Use `QUERY_CASES` for supported filters and limits and
+  `STAGED_ROWS` for exact serialized values.
+- **Incremental** — Supply `INCREMENTAL_CASES` for each incremental resource.
+  Resume from the initial checkpoint and check an empty final window.
+- **Destination** — `local_destination(work_dir)` yields `(config, readback)`.
+  Read back mapped rows after supported writes and verify rejected writes
+  left the target intact. Declare `RESET_TARGET` and `TYPE_CHANGE` expectations.
+
+Both local hooks are context managers. For sources, key each optional case
+mapping by resource. `QUERY_CASES` entries pair read options with expected
+rows. `STAGED_ROWS` uses CSV text or `None` for each value.
+`INCREMENTAL_CASES` entries are ordered triples of `SyncStateRequest`,
+expected rows and `SyncStateResponse`. Carry the previous end cursor and
+custom state into the next request.
+
+For destinations, `readback(target)` returns dictionaries keyed by mapped
+column names. Verify the declared modes (`APPEND`, `MERGE`, `OVERWRITE`,
+`TRUNCATE_AND_LOAD` as applicable). Use `"accept"` or `"reject"` for
+`RESET_TARGET` and for the STRING to LONG `TYPE_CHANGE` case when testing
+schema evolution. Test target reset separately from overwrite.
 
 ## Register and Deploy Only Within the Requested Scope
 
@@ -185,8 +261,7 @@ supaflow datasources catalog <source-id> --refresh --output ./objects.json
 ```
 
 Wait for discovery to complete; connection success alone is not schema success.
-Use an existing destination/project or create them only within the authorized
-scope. Review object selections and the generated config before running:
+For destination tests use a known fixture source and a project bound to the new destination version. Create resources only within the authorized scope. Review object selections and the generated config before running:
 
 ```bash
 supaflow pipelines init --source <source-id> --project <project-id> \

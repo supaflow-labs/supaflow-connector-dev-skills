@@ -1,4 +1,4 @@
 interface:
   display_name: "Build Supaflow Connector"
   short_description: "Supaflow connectors with CLI or platform workflows."
-  default_prompt: "Use $build-supaflow-connector to build, review, or debug a standalone CLI source or a platform source, destination, or activation connector with its workflow checks."
+  default_prompt: "Use $build-supaflow-connector to build, review, or debug a standalone CLI source or structured destination, or a platform source, destination, or activation connector with its workflow checks."
