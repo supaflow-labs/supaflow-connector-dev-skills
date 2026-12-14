@@ -1,6 +1,6 @@
 ---
 name: build-supaflow-connector
-description: Build, review, or debug standalone Python source connectors with the Supaflow CLI, or Java and Python/dlt sources, destinations, and activation connectors in a platform checkout. Use for schema, field selection, incremental sync, lifecycle tests, tenant registration, and local private Docker agent deployment.
+description: Build, review, or debug standalone Python sources and destinations with the Supaflow CLI, or Java and Python/dlt sources, destinations, and activation connectors in a platform checkout. Use for schema, field selection, incremental sync, lifecycle tests, tenant registration, and local private Docker agent deployment.
 ---
 
 # Build Supaflow Connector
@@ -16,22 +16,26 @@ Use it when provided; otherwise infer the workflow from the request and project.
 
 - **Standalone CLI:** Use this for a customer connector in its own Python project,
   an explicit `supaflow connectors` workflow, or a request to scaffold a new
-  customer source without a platform checkout. Read
+  customer source or destination without a platform checkout. Read
   [STANDALONE_CLI_GUIDE.md](references/STANDALONE_CLI_GUIDE.md) and follow its
   checks and completion criteria. No `platform_root`, Maven module, platform
   clone, or `verify_connector.sh` is required. The platform phases, guardrails,
   and completion criteria below do not apply to this workflow.
-- **Platform repository:** Use this for an existing connector under a Supaflow
+- **First-party Python wheels:** For a CLI project under `python/first_party`
+  with `[tool.supaflow.connector]` and `runtime.lock`, use the standalone guide
+  for authoring and local tests. Follow platform instructions for runtime
+  integration, managed credentials, packaging and release. The legacy module
+  verifier does not validate these wheels.
+- **Platform repository:** Use this for Java or Python/dlt modules under a Supaflow
   platform checkout, or when the user explicitly requests platform development.
   Follow the platform workflow below, including its existing Java/Python tracks.
 - If the request and project do not establish which workflow is wanted, ask
   which one to use. Do not clone or modify a platform repository by default.
 
-The standalone CLI currently supplies **source** templates (`custom-source`,
-`api-source`, `sql-source`). Do not promise a standalone destination or activation
-starter; explain this limit if asked and use the platform workflow only if the
-user chooses it. Keep registration and agent deployment independent, and keep
-scheduling unchanged.
+Use `custom-destination` for structured destinations and `custom-source`,
+`api-source` or `sql-source` for sources. Check the template in the installed
+CLI's `connectors init --help`. Activation still requires the platform workflow.
+Keep registration, deployment and scheduling separate from local builds.
 
 ## Platform Repository Workflow
 

@@ -17,7 +17,7 @@ When changing standalone CLI behavior, update both the [standalone guide](skills
 # Supaflow Connector Skills
 
 AI-agent skills for building [Supaflow](https://www.supa-flow.io) data connectors. Guides an agent through
-a standalone Python source workflow through the Supaflow CLI, or the existing platform
+a standalone Python source or destination workflow through the Supaflow CLI, or the existing platform
 workflow with phased gates and anti-pattern verification.
 
 Works with **Claude Code**, **OpenAI Codex**, and any agent that supports skill/prompt files.
@@ -25,7 +25,7 @@ Works with **Claude Code**, **OpenAI Codex**, and any agent that supports skill/
 ## What this does
 
 **Does**
-- Build and test a standalone Python source with `supaflow connectors`, then register and deploy it to a private Docker agent when requested
+- Build and test a standalone Python source or destination with `supaflow connectors`, then register and deploy it to a private Docker agent when requested
 - Walk an AI coding agent through building Java or Python/dlt Supaflow connectors (source, direct database destination, warehouse/file destination, or activation target)
 - Enforce phased gates -- the agent cannot skip ahead until the current phase passes verification
 - Catch 20+ known anti-patterns before they reach production (e.g., calling `processor.close()`, missing `originalDataType`, using raw `maxCursorSeen` without a compatible boundary strategy)
@@ -68,10 +68,10 @@ Start with the MVP and run its generated tests. Do not register or deploy yet.
 
 In Codex invoke `$build-supaflow-connector` with the same inputs. See the
 [standalone CLI guide](skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md)
-for prerequisites, source templates, lifecycle tests, tenant registration and
+for prerequisites, source and destination templates, local SDK checks, tenant registration and
 local private-agent deployment. It uses no platform clone or Maven verifier.
 
-The public Supaflow CLI supports standalone Python authoring from 0.9.0. Deployment needs a compatible agent image. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
+The public Supaflow CLI supports standalone Python source authoring from 0.9.0. For destinations, confirm that `supaflow connectors init --help` lists `custom-destination`. Deployment needs a compatible agent image. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
 [Docker agent deployment guide](https://www.supa-flow.io/docs/settings/agents#deploying-a-self-hosted-docker-agent)
 rather than creating new enrollment steps. Installing the skill does not publish
 packages, enroll an agent, or register/deploy a connector.
