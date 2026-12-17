@@ -1,6 +1,10 @@
-## Table of Contents
+# Supaflow Connector Skills
 
-When changing standalone CLI behavior, update both the [standalone guide](skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md) and its [hand-condensed public skill](public/build-supaflow-connector/SKILL.md), including CLI prerequisites and offline lock recovery.
+Use Claude Code, OpenAI Codex, or another coding agent to build and test connectors for [Supaflow Data](https://www.supa-flow.io).
+
+For a standalone Python project, follow the [custom source tutorial](https://www.supa-flow.io/docs/custom-connectors) or start with the [destination template](https://www.supa-flow.io/docs/custom-connectors#destination-starter). Both use the Supaflow CLI. For Java or Python/dlt connectors in the platform repository, see [How it works](#how-it-works).
+
+## Table of Contents
 
 - [What this does](#what-this-does)
 - [Quick Start (Claude Code)](#quick-start-claude-code)
@@ -13,14 +17,6 @@ When changing standalone CLI behavior, update both the [standalone guide](skills
 - [Portability](#portability)
 - [FAQ](#faq)
 - [License](#license)
-
-# Supaflow Connector Skills
-
-AI-agent skills for building [Supaflow](https://www.supa-flow.io) data connectors. Guides an agent through
-a standalone Python source or destination workflow through the Supaflow CLI, or the existing platform
-workflow with phased gates and anti-pattern verification.
-
-Works with **Claude Code**, **OpenAI Codex**, and any agent that supports skill/prompt files.
 
 ## What this does
 
@@ -267,6 +263,8 @@ Auto-detected when connector has `REPLICATION_DESTINATION` or `REVERSE_ETL_DESTI
 | 24 | Destination integration tests |
 
 ## Skill Structure
+
+When changing standalone CLI behavior, update both the [standalone guide](skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md) and its [hand-condensed public skill](public/build-supaflow-connector/SKILL.md), including CLI prerequisites and offline lock recovery.
 
 ```
 supaflow-connector-dev-skills/
