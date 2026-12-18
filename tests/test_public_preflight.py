@@ -12,6 +12,13 @@ class ConnectorPreflightTests(unittest.TestCase):
         "skills/build-supaflow-connector/references/STANDALONE_CLI_GUIDE.md",
     )
 
+    def test_local_runtime_matches_the_agent_and_authoring_guides(self):
+        for path in (*self.guides, "public/manage-supaflow-agent/SKILL.md"):
+            with self.subTest(guide=path):
+                text = (self.root / path).read_text()
+                self.assertIn("Node.js 20+", text)
+                self.assertIn("Supaflow CLI 0.13.0", text)
+
     def test_no_shell_stops_before_lookup(self):
         for path in self.guides:
             with self.subTest(guide=path):

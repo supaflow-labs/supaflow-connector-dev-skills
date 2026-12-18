@@ -33,14 +33,14 @@ For a structured destination use the destination instructions below.
 
 ## Prerequisites
 
-Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` if `doctor` is available.
+Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` for `--prerequisites`. Stop if it is missing.
 
-- For default Python requirements on a CLI listing `--prerequisites`, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
-- Only for older CLIs without this option or a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.12.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
+- For default Python requirements, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
+- Only for a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.13.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
 
 If any prerequisite fails or remains unverified, lead with **Scaffolding blocked**. Give the observed result and any known requirement, then stop. A listed template only establishes CLI support. Never install or scaffold during a readiness check.
 
-- Node.js 18+ and Supaflow CLI 0.9.0 or later. Run
+- Node.js 20+ and Supaflow CLI 0.13.0 or later. Run
   `supaflow connectors --help`; confirm `init`, `check`, `test`, `lock`, and
   `build` exist. If missing, report that the installed CLI lacks the required
   authoring commands; do not edit its feature flag or invent a command.

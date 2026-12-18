@@ -43,7 +43,11 @@ class PublicAgentTests(unittest.TestCase):
     def test_review_precedes_every_lifecycle_write(self):
         before, after = self.agent.split("Wait for a separate user reply")
         self.assertRegex(before, r"Before enrollment or resume.*workspace_id.*identity_state.*agent_registration_status.*stay read-only")
-        self.assertIn("first turn is read-only", before)
+        first = before.split("## Choose the local interface")[0]
+        self.assertIn("first turn is read-only", first)
+        self.assertIn("`agent_status`", first)
+        self.assertIn("`supaflow agent status --name NAME --json`", first)
+        self.assertRegex(first, r"returned workspace ID.*omitted the ID.*ask again")
         self.assertIn("end the turn", before)
         # Permission to inspect command help never authorizes the operation.
         for command in ("start", "stop", "upgrade", "remove"):
@@ -73,10 +77,15 @@ class PublicAgentTests(unittest.TestCase):
         self.assertIn("Never run this command", enroll)
         self.assertIn("without displaying the command", enroll)
         self.assertIn("operator types the exact name", enroll)
-        for section, mode in ((enroll, "--enroll"), (resume, "--json")):
-            commands = re.findall(r"`(supaflow agent start --name [^`]+)`", section)
-            self.assertEqual(len(commands), 1)
-            self.assertCountEqual(shlex.split(commands[0])[3:], ["--name", "NAME", mode, "--no-approve"])
+        self.assertNotRegex(self.agent, r"supaflow agent start[^`\n]*--enroll")
+        self.assertIn("supaflow agent start --help", enroll)
+        for flag in ("--name", "--enroll", "--no-approve"):
+            self.assertIn(f"`{flag}`", enroll)
+        self.assertNotIn("--json", enroll)
+        self.assertNotIn("--approve", enroll)
+        commands = re.findall(r"`(supaflow agent start --name [^`]+)`", resume)
+        self.assertEqual(len(commands), 1)
+        self.assertCountEqual(shlex.split(commands[0])[3:], ["--name", "NAME", "--json", "--no-approve"])
 
     def test_recovery_report_distinguishes_registration_from_one_request(self):
         self.assertRegex(self.agent, r"Pending agents can reconnect\. They cannot receive or run tenant jobs until approved")

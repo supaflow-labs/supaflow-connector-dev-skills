@@ -5,21 +5,21 @@ description: Inspect or troubleshoot a private Supaflow Docker agent, enroll, re
 
 # Manage a private Supaflow agent
 
-**For every lifecycle request, the first turn is read-only.** Inspect the exact target, present the plan and end the turn. This includes restarting a stopped agent with unchanged routing. Never remove an agent on the turn that requests removal. Only a later reply confirming the reviewed plan authorizes a change.
+**For every lifecycle request, the first turn is read-only.** Even for a new name, **read local agent status before asking for confirmation**. Use local `agent_status` or `supaflow agent status --name NAME --json` on the intended host. Show the returned workspace ID and exact target in the plan and end the turn. If the previous plan omitted the ID, review the verified plan and ask again. Only a later reply confirming that plan authorizes a change, including a restart. Never remove an agent on the turn that requests removal.
 
 ## Choose the local interface
 
-Use Supaflow CLI 0.11.0+ on the intended host. Hosted MCP cannot operate Docker. Without local access, explain what is missing and stop before giving lifecycle commands. Do not call hosted tools for agent discovery or improvise Docker lifecycle commands. Handle separately requested hosted work through its own workflow.
+Use Supaflow CLI 0.13.0+ on the intended host. Hosted MCP cannot operate Docker. Without local access, explain what is missing and stop before giving lifecycle commands. Do not call hosted tools for agent discovery or improvise Docker lifecycle commands. Handle separately requested hosted work through its own workflow.
 
-- Prefer local stdio MCP in Supaflow Code unless the user requires the CLI. Verify the installed version via the handshake or local setup. See the Code-only `local-mcp.md` for tool inputs.
-- For CLI commands use a shell on the intended machine. Verify Node.js 18+ and the CLI version from current setup or `node --version` and `supaflow --version`. Use `supaflow agent --help` for available commands and verify upgrade support with `supaflow agent upgrade --help` before proposing an upgrade. Stop on missing capabilities. Never install dependencies or start Docker as a workaround.
+- Prefer local stdio MCP in Supaflow Code unless the user requires the CLI. Verify the installed version via MCP discovery, the handshake or local setup. See the Code-only `local-mcp.md` for tool inputs.
+- For CLI commands use a shell on the intended machine. Verify Node.js 20+ and the CLI version from current setup or `node --version` and `supaflow --version`. Use `supaflow agent --help` for available commands and verify upgrade support with `supaflow agent upgrade --help` before proposing an upgrade. Stop on missing capabilities. Never install dependencies or start Docker as a workaround.
 - For a built artifact, go directly to [local deployment](#deploy-a-python-connector). For authoring, use the [Python connector skill](../build-supaflow-connector/SKILL.md).
 
 ## Verify the target
 
 For a named or uncertain account or workspace, use local `auth_status` with `verify: true` or `supaflow auth status --verify --json`. Match the verified app, organization name and ID, and accessible workspace ID. Use `workspaces_list` or `supaflow workspaces list --json` for choices. Stop on denial, mismatch or ambiguity. Change selection only with permission and verify the effective ID afterward.
 
-For every named agent, **read local agent status before asking for confirmation**, even for a new name. Use `supaflow agent status --name NAME --json` on the CLI. A successful result already checks authentication, selected `workspace_id` access and Docker reachability. Registration belongs to the tenant. Never infer the account from a container name.
+A successful result already checks authentication, selected `workspace_id` access and Docker reachability. Registration belongs to the tenant. Never infer the account from a container name.
 
 Before enrollment or resume, require status with `workspace_id`, `identity_state` and `agent_registration_status`. If any field is absent, stay read-only and ask for an updated CLI. Older clients can enroll a new agent when a resume target disappears.
 
@@ -34,7 +34,7 @@ If a 401 reports an expired signing window, preserve the volume and direct the o
 ## Review lifecycle changes
 
 - **Retain the identity** for stops, resumes, upgrades and container-only removal. Keep the registration and skip retirement checks. Both pending and approved agents can resume. Pending agents can reconnect. They cannot receive or run tenant jobs until approved.
-- **New enrollment** requires an absent container and absent volume. Ask “Enroll NAME in workspace ID, create volume NAME-data and leave it pending approval?” Use the actual `container`, `workspace_id` and `volume` from status. “Leave pending” decides job routing only. End here, including for CLI-only requests. Withhold the command until a separate reply confirms this exact name.
+- **New enrollment** requires an absent container and absent volume. Ask “Enroll NAME in workspace ID, create volume NAME-data and leave it pending approval?” Use the actual `container`, `workspace_id` and `volume` from status. “Leave pending” decides job routing only. End the first reply with that question. Describe the plan in words only. Withhold all enrollment commands and flags until a separate reply confirms this exact name, including for CLI-only requests.
 - **Missing container with a volume** — check `identity_volume_exists`, `identity_state` and `agent_registration_status`. Offer only two options for a verified identity. Resume with its existing approval even with `--no-approve`, or choose an unused name for a new agent.
 - **Unknown, corrupt or missing identity in an existing volume** — preserve the volume and stop. Ask the operator to resolve the identity before suggesting a resume. A missing identity file does not prove an empty volume. On older clients ask whether NAME-data exists, never for its contents. Never purge to make room.
 - **Retirement or purge** requires an explicit request. Resolve key dependencies before deactivation.
@@ -56,8 +56,7 @@ Execute only the confirmed operation. Verify the result and identity before repo
 ### After confirmation
 
 - **Enroll** with organization-admin access. Tell the user “You’ll need to type the agent name in the confirmation form.” Request the local MCP form for the confirmed name. Never answer for the user. If the form is unconfirmed, report the returned registration and approval status, then stop. Do not offer a retry or a CLI fallback.
-  - **CLI only, after a second message confirming the unchanged plan.** Never run this command through a shell tool. If the name changed, return to review without displaying the command. Otherwise check `supaflow agent start --help` for `--enroll` and give the operator this command to run in their own interactive terminal. The operator types the exact name when prompted.
-    `supaflow agent start --name NAME --enroll --no-approve`
+  - **CLI only, after a second message confirming the unchanged plan.** Never run this command through a shell tool. If the name changed, return to review without displaying the command. Only now check `supaflow agent start --help` and give the operator the start command to run in their own interactive terminal. Use `--name` with the confirmed name, `--enroll` and `--no-approve`. Omit JSON mode. The operator types the exact name when prompted.
 - **Resume** with `supaflow agent start --name NAME --no-approve --json`. Reuse a compatible running agent. Restarting a stopped container preserves identity. Use upgrade to change images. Optional inputs are `--image`, `--api-url` and `--timeout` in seconds.
 - **Approval** permits job routing. Leave new agents pending unless separately authorized to approve them through Settings → Agents or `--approve` at enrollment.
 - **Upgrade** with `supaflow agent upgrade --name NAME` and optional `--image`. Name the image and warn that replacement can interrupt work even when disconnected. Eligibility covers new jobs only. Upgrade requires an existing container and identity volume, preserves the volume and bootstrap URL, and attempts to restore the previous immutable image on startup failure. Verify any rollback. Supply `--api-url` for a legacy container missing its URL. Use `--no-pull` only for an explicitly requested local image.
