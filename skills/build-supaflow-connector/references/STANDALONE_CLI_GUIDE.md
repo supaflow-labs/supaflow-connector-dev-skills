@@ -8,7 +8,9 @@ or `verify_connector.sh` to a standalone project.
 
 ## Establish Inputs and Scope
 
-Before inspecting files or scaffolding, establish the machine identity in the target shell and run `supaflow connectors --help` there. If that shell is unavailable, stop the local workflow. A linked device, mounted folder, or separate MCP integration cannot establish host-shell access.
+**No shell on the intended machine? Stop immediately.** Explain that building requires a shell there. Do not look up tools, accounts, workspaces, connectors or catalogs, inspect files, or attempt a build through another integration. A linked device, shared folder or MCP connection alone cannot establish host access. Continue only separately requested hosted tasks through their own authorization checks.
+
+With shell access, establish the machine identity in the target shell and run `supaflow connectors --help` there before inspecting files.
 
 Use supplied values and inspect an existing project's `pyproject.toml` before
 asking for missing information:
@@ -31,15 +33,19 @@ For a structured destination use the destination instructions below.
 
 ## Prerequisites
 
+Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` if `doctor` is available.
+
+- For default Python requirements on a CLI listing `--prerequisites`, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
+- Only for older CLIs without this option or a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.12.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
+
+If any prerequisite fails or remains unverified, lead with **Scaffolding blocked**. Give the observed result and any known requirement, then stop. A listed template only establishes CLI support. Never install or scaffold during a readiness check.
+
 - Node.js 18+ and Supaflow CLI 0.9.0 or later. Run
   `supaflow connectors --help`; confirm `init`, `check`, `test`, `lock`, and
   `build` exist. If missing, report that the installed CLI lacks the required
   authoring commands; do not edit its feature flag or invent a command.
-- An installed Python compatible with the selected CLI bundle and `uv` on PATH.
-  The CLI selects an installed interpreter without downloading Python; it
-  manages the toolchain and project environment. Use `connectors doctor` on an
-  existing project for diagnostics. Do not install the old all-in-one package
-  as a substitute for the selected SDK/runtime.
+- Use `connectors doctor` on an existing project for diagnostics.
+  Do not install the old all-in-one package as a substitute for the selected SDK/runtime.
 - For organization operations, a Supaflow account, CLI authentication and the
   intended organization/workspace. Group reservation and registration require
   an organization administrator or personal-account owner. Use
