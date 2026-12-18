@@ -1,13 +1,20 @@
 ---
 name: build-supaflow-connector
-description: Build and test standalone Python sources and destinations with the Supaflow CLI. Use for scaffolding an API, SQL, custom source or structured destination, implementing reads or writes, and building a wheel.
+description: Build and test standalone Python sources and destinations with the Supaflow CLI. Requires a shell on the development machine. Without one, stop before any workspace or account lookup. Use for scaffolding API, SQL and custom sources or structured destinations, implementing reads or writes, and building a wheel.
 ---
 
 # Build a Python source or destination connector
 
-Before any filesystem, scaffold, or account action, confirm the session can run commands on the intended machine and run `supaflow connectors --help`. Use the shell itself to establish the machine identity and execute the probe. A device link, shared folder, filesystem extension or similarly named MCP tool does not satisfy this check. If the host shell or probe is unavailable, do not try a scaffold or any fallback through those tools. If the CLI or authoring commands are unavailable, report the missing capability and stop the build. Continue any independently requested hosted Supaflow operations using the connected app.
+**No shell on the intended machine? Stop immediately.** Explain that building requires a shell there. Do not look up tools, accounts, workspaces, connectors or catalogs, inspect files, or attempt a build through another integration. A linked device, shared folder or MCP connection alone cannot establish host access. Continue only separately requested hosted tasks through their own authorization checks.
 
-Standalone source authoring is available in Supaflow CLI 0.9.0 and later. Use the installed CLI's help to confirm `init`, `check`, `test`, `lock`, and `build`. Check for `uv` and a compatible Python interpreter. Local development uses a writable project directory and requires no Supaflow login.
+With shell access, verify the machine identity and run `supaflow connectors --help` there before inspecting project files. Confirm `init`, `check`, `test`, `lock` and `build` are available. Local authoring requires no Supaflow login. Standalone source authoring requires Node.js 18+, Supaflow CLI 0.9.0 or later and a writable project directory.
+
+Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` if `doctor` is available.
+
+- For default Python requirements on a CLI listing `--prerequisites`, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
+- Only for older CLIs without this option or a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.12.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
+
+If any prerequisite fails or remains unverified, lead with **Scaffolding blocked**. Give the observed result and any known requirement, then stop. A listed template only establishes CLI support. Never install or scaffold during a readiness check.
 
 ## Build a structured destination
 

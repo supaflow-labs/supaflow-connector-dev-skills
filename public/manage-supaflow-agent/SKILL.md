@@ -1,35 +1,88 @@
 ---
 name: manage-supaflow-agent
-description: Enroll, inspect, upgrade, stop, or remove a private Docker agent and deploy a built Python connector to it with the Supaflow CLI on the agent host.
+description: Inspect or troubleshoot a private Supaflow Docker agent, enroll, resume, upgrade, stop, remove or re-enroll it, or deploy a built Python connector. Review lifecycle changes before acting and wait for a separate user reply.
 ---
 
-# Manage a private agent with the CLI
+# Manage a private Supaflow agent
 
-Build and test a Python wheel using the [connector skill](../build-supaflow-connector/SKILL.md). A running compatible agent is needed when deploying that artifact for pipeline execution.
+**For every lifecycle request, the first turn is read-only.** Inspect the exact target, present the plan and end the turn. This includes restarting a stopped agent with unchanged routing. Never remove an agent on the turn that requests removal. Only a later reply confirming the reviewed plan authorizes a change.
 
-Identify the intended machine and named container. Check shell access on that host, run `supaflow agent --help`, and verify Docker daemon access with `docker info` (report readiness only). Run these probes directly in the intended host shell before invoking agent, scaffold, filesystem or account tools. A device link, VM shell or separately installed MCP bridge cannot substitute for the host shell. If a probe fails, stop local operations immediately, including retries through other integrations. If local execution, the CLI, or Docker is unavailable, explain the missing capability and give the commands for the intended host. Continue independent hosted requests through the connected app. Hosted MCP cannot run these commands.
+## Choose the local interface
 
-## Enroll and manage
+Use Supaflow CLI 0.11.0+ on the intended host. Hosted MCP cannot operate Docker. Without local access, explain what is missing and stop before giving lifecycle commands. Do not call hosted tools for agent discovery or improvise Docker lifecycle commands. Handle separately requested hosted work through its own workflow.
 
-Replace NAME with the target container. Inspect `supaflow agent status --name NAME` first. Reuse a compatible running agent. For enrollment check `supaflow auth status` and the intended workspace. A new enrollment requires administrator access. Keep bootstrap output and credentials private.
+- Prefer local stdio MCP in Supaflow Code unless the user requires the CLI. Verify the installed version via the handshake or local setup. See the Code-only `local-mcp.md` for tool inputs.
+- For CLI commands use a shell on the intended machine. Verify Node.js 18+ and the CLI version from current setup or `node --version` and `supaflow --version`. Use `supaflow agent --help` for available commands and verify upgrade support with `supaflow agent upgrade --help` before proposing an upgrade. Stop on missing capabilities. Never install dependencies or start Docker as a workaround.
+- For a built artifact, go directly to [local deployment](#deploy-a-python-connector). For authoring, use the [Python connector skill](../build-supaflow-connector/SKILL.md).
 
-| Requested operation | Command and effect |
-|---|---|
-| Start or resume | `supaflow agent start --name NAME --no-approve`. The first start enrolls an agent. Reusing the name and volume preserves its identity. |
-| Activate routing | Approve the enrolled agent in Settings → Agents, or use `--approve` at enrollment when the user explicitly authorizes receiving tenant jobs. |
-| Diagnose | Inspect status and `supaflow agent logs --name NAME --tail 50`. Redact credentials when summarizing diagnostics. |
-| Upgrade | Confirm the target and interruption, then run `supaflow agent upgrade --name NAME`. Verify status and identity afterward. |
-| Stop | `supaflow agent stop --name NAME` preserves the identity for resume. |
-| Remove | Obtain explicit confirmation for the named container, then run `supaflow agent remove --name NAME --yes` from the non-interactive shell. Add `--purge` only when deletion of the identity volume is explicitly requested. |
+## Verify the target
+
+For a named or uncertain account or workspace, use local `auth_status` with `verify: true` or `supaflow auth status --verify --json`. Match the verified app, organization name and ID, and accessible workspace ID. Use `workspaces_list` or `supaflow workspaces list --json` for choices. Stop on denial, mismatch or ambiguity. Change selection only with permission and verify the effective ID afterward.
+
+For every named agent, **read local agent status before asking for confirmation**, even for a new name. Use `supaflow agent status --name NAME --json` on the CLI. A successful result already checks authentication, selected `workspace_id` access and Docker reachability. Registration belongs to the tenant. Never infer the account from a container name.
+
+Before enrollment or resume, require status with `workspace_id`, `identity_state` and `agent_registration_status`. If any field is absent, stay read-only and ask for an updated CLI. Older clients can enroll a new agent when a resume target disappears.
+
+Wait for successful status on the exact target before logs or lifecycle actions. Stop on error or conflicting evidence, including a different container or agent ID. Check `container_status`, `image` and `agent_id` when available. Verify the account and target before a change and repeat verification if the context changes.
+
+In status and recovery replies, include all three values from the result. For example, `agent_registration_status`, `connectivity_status` and `can_receive_jobs` might read **Agent registration status: approved · Connectivity: disconnected · Can receive jobs: no**. Include the returned `reason` when present. Null means unknown.
+
+For diagnostics, check `last_heartbeat_at` and relevant logs with `supaflow agent logs --name NAME --tail 200`. Redact secrets, registration tokens and bootstrap output. Never expose environment files or private keys.
+
+If a 401 reports an expired signing window, preserve the volume and direct the operator to Settings → Agents. Do not propose another start. A 403 with `not active (status: deactivated)` means the identity is deactivated. Explain re-enrollment without restarting or purging automatically.
+
+## Review lifecycle changes
+
+- **Retain the identity** for stops, resumes, upgrades and container-only removal. Keep the registration and skip retirement checks. Both pending and approved agents can resume. Pending agents can reconnect. They cannot receive or run tenant jobs until approved.
+- **New enrollment** requires an absent container and absent volume. Ask “Enroll NAME in workspace ID, create volume NAME-data and leave it pending approval?” Use the actual `container`, `workspace_id` and `volume` from status. “Leave pending” decides job routing only. End here, including for CLI-only requests. Withhold the command until a separate reply confirms this exact name.
+- **Missing container with a volume** — check `identity_volume_exists`, `identity_state` and `agent_registration_status`. Offer only two options for a verified identity. Resume with its existing approval even with `--no-approve`, or choose an unused name for a new agent.
+- **Unknown, corrupt or missing identity in an existing volume** — preserve the volume and stop. Ask the operator to resolve the identity before suggesting a resume. A missing identity file does not prove an empty volume. On older clients ask whether NAME-data exists, never for its contents. Never purge to make room.
+- **Retirement or purge** requires an explicit request. Resolve key dependencies before deactivation.
+
+### Protect the private key
+
+In the retirement reply, tell the user to keep a running agent online until migration finishes. Leave an offline agent offline and resolve recovery with the operator. Review dependent datasources and linked accounts in Settings → Agents → Deactivate Agent, including for revoked identities. Only another active agent sharing the exact private key can decrypt them. A different key cannot help. If no agent shares the key, migrate dependencies to system encryption before deactivation. Each change requires separate authorization and verification.
+
+Before proposing purge, use `supaflow agent status --name NAME --check-purge --json` or its local MCP equivalent. Require `purge_ready: true` for the exact deactivated `agent_id`. A blocked check reports `purge_blocker`. If unsupported, stop and request an updated client. Until verified, ask only for findings and end the turn. Do not offer a purge confirmation phrase or request approval, even conditionally.
+
+### Confirm the plan
+
+For start, resume, routing approval, upgrade, stop or removal, show the verified target, state, proposed change, interruption and effects on identity or routing. Ask for confirmation of the exact plan and end the turn.
+
+**Wait for a separate user reply.** A changed name, target, action or scope starts a new read-only turn. “Go ahead with billing instead” authorizes neither name. Inspect billing, present the revised plan, ask again and end the turn. On cancellation, report only that you made no changes and stop.
+
+Execute only the confirmed operation. Verify the result and identity before reporting success. Never retry a blocked or uncertain mutation through another interface.
+
+### After confirmation
+
+- **Enroll** with organization-admin access. Tell the user “You’ll need to type the agent name in the confirmation form.” Request the local MCP form for the confirmed name. Never answer for the user. If the form is unconfirmed, report the returned registration and approval status, then stop. Do not offer a retry or a CLI fallback.
+  - **CLI only, after a second message confirming the unchanged plan.** Never run this command through a shell tool. If the name changed, return to review without displaying the command. Otherwise check `supaflow agent start --help` for `--enroll` and give the operator this command to run in their own interactive terminal. The operator types the exact name when prompted.
+    `supaflow agent start --name NAME --enroll --no-approve`
+- **Resume** with `supaflow agent start --name NAME --no-approve --json`. Reuse a compatible running agent. Restarting a stopped container preserves identity. Use upgrade to change images. Optional inputs are `--image`, `--api-url` and `--timeout` in seconds.
+- **Approval** permits job routing. Leave new agents pending unless separately authorized to approve them through Settings → Agents or `--approve` at enrollment.
+- **Upgrade** with `supaflow agent upgrade --name NAME` and optional `--image`. Name the image and warn that replacement can interrupt work even when disconnected. Eligibility covers new jobs only. Upgrade requires an existing container and identity volume, preserves the volume and bootstrap URL, and attempts to restore the previous immutable image on startup failure. Verify any rollback. Supply `--api-url` for a legacy container missing its URL. Use `--no-pull` only for an explicitly requested local image.
+- **Stop** with `supaflow agent stop --name NAME` to preserve identity.
+- **Remove** with `supaflow agent remove --name NAME --yes --json`. Force-removal interrupts work. Keep the volume by default and note the current agent ID. The flag bypasses the CLI prompt. Verify both `removed_container` and `removed_volume` in the result. A missing container alone says nothing about the volume.
+- **Purge** only after explicit confirmation of identity loss for the exact container and agent ID. Add `--purge --confirm-agent-id AGENT_ID` to removal. This destroys the identity volume and does not deactivate the server record. The CLI rechecks safety. Never bypass a refusal. A fresh identity needs approval. Confirm the subsequent start independently. Never loop on registration tokens.
+
+### Start and resume results
+
+Use the verified start result directly. Match the container, workspace and agent ID to the plan. `approval_granted_by_request: false` means no new approval. Existing approval survives. Only if an older client omits status, read it after start finishes. For legacy `lifecycle_status`, active or approved means approved. Missing evidence, `not_checked` or `not_visible` leaves registration unknown.
+
+Report a failed or timed-out recovery as unverified, even when Docker is running.
 
 ## Deploy a Python connector
 
-Use the whole artifact directory returned by the build. Verify that the artifact declares the user-requested minimum, if specified. On a mismatch, return to the Python definition, regenerate and rebuild. Read the build version from the running agent’s JAR in the named container:
+For local deployment only, verify the intended host shell, Docker readiness (`docker info`) and `supaflow connectors dev deploy --help`. Skip login, workspace lookup and agent status. Report `deployment_status: prepared` (legacy `status: prepared`) as local preparation only. `registration_status: not_checked` provides no evidence of tenant registration.
+
+1. Read `ARTIFACT_DIR/connector.yaml` and record `connector.min_platform_version`. If the requested minimum differs, stop. Correct the Python definition, regenerate and rebuild.
+2. Read the running agent's JAR metadata in the named container.
 
 ```bash
 docker exec NAME python3 -c 'from zipfile import ZipFile; print(ZipFile("/app/app.jar").read("META-INF/maven/io.supaflow/supaflow-agent/pom.properties").decode())'
 ```
 
-Compare its `version=` value with `connector.min_platform_version` in the built `connector.yaml`. The test channel compares the numeric version after removing the trailing `-SNAPSHOT`. If the container, JAR metadata or version is unavailable, stop and report the missing build evidence; never infer compatibility from an image tag. Local deployment also checks the minimum against the agent’s accepted catalog state. A healthy heartbeat and a matching Python SDK version do not establish platform compatibility. If the agent is below the minimum, report both versions and request a compatible image before deploying. Preserve the artifact’s declared minimum. On a compatible running agent, run `supaflow connectors dev deploy --artifact ARTIFACT_DIR --name NAME`. If the agent lacks the exact locked runtime wheels, supply their directory with `--runtime-wheels WHEEL_DIR`. Use the filenames and SHA-256 values in `runtime.lock` to verify those wheels. If the agent reports a signed catalog or acceptance-state error, have the operator verify provisioning for the image’s trust channel before retrying. Report the target and result.
+3. Compare `version=` to the minimum numerically, ignoring a trailing `-SNAPSHOT` on the test channel. If either version is unknown or the agent is below the minimum, stop and report the evidence. Request a compatible image when needed. Never lower the minimum, infer compatibility from an image tag, heartbeat or SDK version, or deploy as a probe.
+4. Deploy the full artifact directory with `supaflow connectors dev deploy --artifact ARTIFACT_DIR --name NAME --json`. For missing locked wheels, verify filenames and SHA-256 against `runtime.lock` and supply `--runtime-wheels WHEEL_DIR`. On signed catalog or acceptance-state errors, verify provisioning for the image's trust channel with the operator before retrying. Report the target and observed outcome.
 
-For tenant pipeline execution a new connector version also needs registration. When requested, verify the CLI workspace, reserve the project's group if necessary with `supaflow connectors group register GROUP`, register with `supaflow connectors dev register --artifact ARTIFACT_DIR`, and verify with `supaflow connectors dev status VERSION_ID --artifact ARTIFACT_DIR`. Deployment copies local files and registration records the version for the organization. For a requested live test, use the authorized source and destination, verify each eligible agent has the artifact, then check terminal job status and actual destination rows.
+Only for requested **tenant registration**, verify the intended organization and workspace, reserve the project's group if needed with `supaflow connectors group register GROUP`, register with `supaflow connectors dev register --artifact ARTIFACT_DIR`, and verify with `supaflow connectors dev status VERSION_ID --artifact ARTIFACT_DIR`. For a requested live test use authorized connections, verify each eligible agent has the artifact, then check terminal job status and destination rows.
