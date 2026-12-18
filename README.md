@@ -67,7 +67,7 @@ In Codex invoke `$build-supaflow-connector` with the same inputs. See the
 for prerequisites, source and destination templates, local SDK checks, tenant registration and
 local private-agent deployment. It uses no platform clone or Maven verifier.
 
-The public Supaflow CLI supports standalone Python source authoring from 0.9.0. For destinations, confirm that `supaflow connectors init --help` lists `custom-destination`. Deployment needs a compatible agent image. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
+The current skills require Node.js 20+ and Supaflow CLI 0.13.0+ for local workflows. For destinations, confirm that `supaflow connectors init --help` lists `custom-destination`. Deployment needs a compatible agent image. Use the existing [CLI setup](https://www.supa-flow.io/docs/cli) and
 [Docker agent deployment guide](https://www.supa-flow.io/docs/settings/agents#deploying-a-self-hosted-docker-agent)
 rather than creating new enrollment steps. Installing the skill does not publish
 packages, enroll an agent, or register/deploy a connector.

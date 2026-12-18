@@ -7,12 +7,12 @@ description: Build and test standalone Python sources and destinations with the 
 
 **No shell on the intended machine? Stop immediately.** Explain that building requires a shell there. Do not look up tools, accounts, workspaces, connectors or catalogs, inspect files, or attempt a build through another integration. A linked device, shared folder or MCP connection alone cannot establish host access. Continue only separately requested hosted tasks through their own authorization checks.
 
-With shell access, verify the machine identity and run `supaflow connectors --help` there before inspecting project files. Confirm `init`, `check`, `test`, `lock` and `build` are available. Local authoring requires no Supaflow login. Standalone source authoring requires Node.js 18+, Supaflow CLI 0.9.0 or later and a writable project directory.
+With shell access, verify the machine identity and run `supaflow connectors --help` there before inspecting project files. Confirm `init`, `check`, `test`, `lock` and `build` are available. Local authoring requires no Supaflow login. This skill requires Node.js 20+, Supaflow CLI 0.13.0 or later and a writable project directory.
 
-Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` if `doctor` is available.
+Keep readiness checks read-only and offline. Skip `supaflow connectors list` because it reads the authenticated catalog. Before scaffolding or reporting readiness, check `supaflow connectors doctor --help` for `--prerequisites`. Stop if it is missing.
 
-- For default Python requirements on a CLI listing `--prerequisites`, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
-- Only for older CLIs without this option or a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.12.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
+- For default Python requirements, run `supaflow connectors doctor --prerequisites --json`. Require exit code 0 and `ready: true` for uv and Python. Never retry a failed check via another method.
+- Only for a custom `--requires-python`, check `uv --version` and find an installed interpreter satisfying both the CLI’s `dist/connectors/toolchain.json` range `requiresPython` and the project range (default `projectRequiresPython`). For CLI 0.13.0 defaults, run `uv python find --no-project --system --no-python-downloads --offline --no-config --no-cache -- '>=3.14,<3.15'`. Verify the returned interpreter with `--version`.
 
 If any prerequisite fails or remains unverified, lead with **Scaffolding blocked**. Give the observed result and any known requirement, then stop. A listed template only establishes CLI support. Never install or scaffold during a readiness check.
 
